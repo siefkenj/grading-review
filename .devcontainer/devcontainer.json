@@ -1,0 +1,12 @@
+{
+  // The environment the page is built and tested in, locally and in CI (.github/workflows/pages.yml):
+  // Node.js 26 (and Python 3, for an agent's review-server.py).
+  "name": "grading-review",
+  "image": "node:26-bookworm",
+  "remoteUser": "node",
+  "postCreateCommand": "npm ci",
+  "forwardPorts": [5173],
+  "portsAttributes": {
+    "5173": { "label": "npm run dev" }
+  }
+}

@@ -1,0 +1,26 @@
+{
+    "name": "grading-review",
+    "private": true,
+    "type": "module",
+    "description": "A single-file page for reviewing grading done by an AI agent on a blinded PDF of exam scans.",
+    "scripts": {
+        "dev": "vite",
+        "build": "vite build",
+        "test": "vitest run",
+        "typecheck": "tsc --noEmit"
+    },
+    "dependencies": {
+        "pdfjs-dist": "^5.7.284",
+        "react": "^18.3.1",
+        "react-dom": "^18.3.1",
+        "temml": "^0.14.1"
+    },
+    "devDependencies": {
+        "@types/node": "^26.6.12",
+        "@types/react": "^18.3.32",
+        "@types/react-dom": "^18.3.7",
+        "typescript": "^7.0.2",
+        "vite": "^6.4.6",
+        "vitest": "^5.1.2"
+    }
+}

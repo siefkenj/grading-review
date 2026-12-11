@@ -1,0 +1,2840 @@
+:root {
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --panel: #f9fafb;
+    --accent: #2563eb;
+    --good: #15803d;
+    --good-bg: #f0fdf4;
+    --warn: #b45309;
+    --warn-bg: #fffbeb;
+    --bad: #b91c1c;
+    --bad-bg: #fef2f2;
+    --info: #6d28d9;
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+    color: var(--ink);
+    background: #fff;
+}
+* {
+    box-sizing: border-box;
+}
+body {
+    margin: 0;
+}
+h1,
+h2,
+h3,
+h4 {
+    margin: 0;
+    font-weight: 600;
+}
+h1 {
+    font-size: 17px;
+}
+h2 {
+    font-size: 15px;
+}
+h3 {
+    font-size: 14px;
+}
+h4 {
+    font-size: 14px;
+}
+p {
+    margin: 0.4em 0;
+}
+code,
+kbd,
+pre {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 12.5px;
+}
+kbd {
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 3px;
+    padding: 0 4px;
+}
+.muted {
+    color: var(--muted);
+}
+.hint {
+    color: var(--muted);
+    font-size: 12.5px;
+}
+.bad {
+    color: var(--bad);
+}
+.warn {
+    color: var(--warn);
+}
+.spacer {
+    flex: 1;
+}
+
+button,
+.button {
+    font: inherit;
+    font-size: 13px;
+    padding: 3px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 5px;
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+button:hover,
+.button:hover {
+    border-color: #9ca3af;
+    background: var(--panel);
+}
+button.primary,
+.button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+}
+button.primary:hover {
+    background: #1d4ed8;
+}
+button.approved {
+    background: var(--good-bg);
+    border-color: #86efac;
+    color: var(--good);
+}
+button.quiet {
+    border-color: transparent;
+    background: transparent;
+    color: var(--muted);
+}
+button.quiet:hover {
+    color: var(--ink);
+    border-color: var(--line);
+}
+button.small {
+    padding: 0 4px;
+    font-size: 12px;
+}
+button:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+textarea,
+input[type="text"],
+input[type="number"],
+select {
+    font: inherit;
+    border: 1px solid #d1d5db;
+    border-radius: 5px;
+    padding: 4px 6px;
+}
+textarea {
+    width: 100%;
+    resize: vertical;
+}
+input[type="number"] {
+    width: 5em;
+}
+label.check {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 2px 0;
+}
+.buttons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin: 6px 0;
+}
+
+/* ------------------------------------------------------------------------- layout */
+
+.app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+.top {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 4px 12px;
+    min-height: 38px;
+    border-bottom: 1px solid var(--line);
+    background: #fff;
+    white-space: nowrap;
+}
+.top .title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
+}
+.top h1 {
+    font-size: 14px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.top .title .muted {
+    font-size: 12.5px;
+}
+.top .stats {
+    display: flex;
+    gap: 10px;
+    color: var(--muted);
+    font-size: 12.5px;
+}
+.top .stats .attention {
+    color: var(--info);
+    font-weight: 600;
+}
+.top .actions {
+    display: flex;
+    gap: 6px;
+    margin-left: auto;
+    align-items: center;
+}
+.top .actions button,
+.top .actions .button {
+    padding: 2px 9px;
+}
+details.menu {
+    position: relative;
+}
+details.menu > summary {
+    list-style: none;
+}
+details.menu > summary::-webkit-details-marker {
+    display: none;
+}
+.menu-list {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 20;
+    min-width: 200px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    padding: 4px;
+    display: flex;
+    flex-direction: column;
+}
+.menu-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    border: none;
+    background: none;
+    padding: 5px 10px;
+    border-radius: 4px;
+    font-size: 13px;
+    cursor: pointer;
+    text-align: left;
+}
+.menu-item:hover {
+    background: var(--panel);
+}
+.toast {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 30;
+    max-width: 420px;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 10px 8px 14px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
+.toast p {
+    margin: 0;
+}
+.live {
+    flex: none;
+    align-self: center;
+}
+.save-state {
+    font-size: 13px;
+    color: var(--good);
+}
+.save-state.bad {
+    color: var(--bad);
+}
+.live {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #22c55e;
+    margin-right: 2px;
+}
+.live.stale {
+    background: #facc15;
+}
+.live.off {
+    background: #ef4444;
+}
+.banner {
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.banner.bad {
+    background: var(--bad-bg);
+    color: var(--bad);
+}
+.banner.warn {
+    background: var(--warn-bg);
+    color: var(--warn);
+}
+.banner.news {
+    background: #eff6ff;
+}
+.banner.news p {
+    margin: 0;
+}
+.banner.pdf-prompt {
+    background: var(--warn-bg);
+}
+.banner.pdf-prompt.over {
+    outline: 2px dashed var(--accent);
+    outline-offset: -4px;
+}
+.body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+}
+.side {
+    width: 260px;
+    flex: none;
+    border-right: 1px solid var(--line);
+    overflow: auto;
+    padding: 12px;
+    background: var(--panel);
+}
+.side h2 {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin: 4px 0 6px;
+}
+.side ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.side li button {
+    width: 100%;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 2px 8px;
+    text-align: left;
+    padding: 6px 8px;
+    margin-bottom: 4px;
+    white-space: normal;
+}
+.side li button.current {
+    border-color: var(--accent);
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+.q-number {
+    font-weight: 600;
+}
+.q-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.q-meta {
+    color: var(--muted);
+    font-size: 12px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+/* Each question's progress: its rubric (approved or not), then its marking (answers approved). */
+.q-progress {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 3px;
+    height: 5px;
+    margin-top: 2px;
+}
+.q-progress .seg {
+    position: relative;
+    border-radius: 3px;
+    background: #e5e7eb;
+    overflow: hidden;
+}
+.q-progress .seg.rubric {
+    flex: 1;
+}
+.q-progress .seg.marking {
+    flex: 3;
+}
+.q-progress .seg.none {
+    background: repeating-linear-gradient(135deg, #e5e7eb 0 3px, transparent 3px 6px);
+}
+.q-progress .fill {
+    position: absolute;
+    inset: 0 auto 0 0;
+    background: #22c55e;
+    transition: width 0.2s;
+}
+.dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.dot.open {
+    background: var(--accent);
+}
+.dot.bad {
+    background: var(--bad);
+}
+.side .general {
+    margin-top: 18px;
+}
+main {
+    flex: 1;
+    overflow: auto;
+    padding: 16px 20px 80px;
+    min-width: 0;
+}
+
+/* ------------------------------------------------------------------------ question */
+
+.question-head {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+.question-head h2 {
+    font-size: 18px;
+}
+.question-info {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 20px;
+    margin: 10px 0 14px;
+}
+@media (max-width: 1000px) {
+    .question-info {
+        grid-template-columns: 1fr;
+    }
+}
+.prompt {
+    padding: 8px 12px;
+    border-left: 3px solid var(--line);
+    margin-bottom: 8px;
+}
+.solution summary {
+    cursor: pointer;
+    color: var(--muted);
+}
+table.rubric {
+    border-collapse: collapse;
+    width: 100%;
+    margin-top: 8px;
+}
+table.rubric td {
+    border-top: 1px solid var(--line);
+    padding: 4px 6px;
+    vertical-align: top;
+}
+table.rubric td p {
+    margin: 0;
+    display: inline;
+}
+table.rubric .count {
+    white-space: nowrap;
+    text-align: right;
+}
+
+.item-points {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    min-width: 2.6em;
+    display: inline-block;
+}
+.filters {
+    position: sticky;
+    top: -16px;
+    z-index: 3;
+    background: #fff;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 12px;
+}
+.filters button.current {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+}
+.problems {
+    background: var(--warn-bg);
+    border: 1px solid #fde68a;
+    border-radius: 6px;
+    padding: 6px 10px;
+    margin-bottom: 8px;
+    font-size: 13px;
+}
+.problems summary {
+    cursor: pointer;
+}
+.problems ul {
+    margin: 6px 0;
+    padding-left: 18px;
+}
+.problems li.error {
+    color: var(--bad);
+}
+.problems li.note {
+    color: var(--muted);
+}
+
+/* -------------------------------------------------------------------------- groups */
+
+.group {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    margin: 0 0 18px;
+    background: var(--panel);
+}
+.group.scan-group {
+    border-color: #fca5a5;
+}
+.group-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    flex-wrap: wrap;
+}
+.group-head .toggle {
+    padding: 0 4px;
+}
+.group-info {
+    padding: 0 12px 8px 40px;
+}
+.score {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.reasoning {
+    margin: 6px 0;
+}
+.reasoning p {
+    margin: 0.2em 0;
+}
+.label {
+    display: block;
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin-bottom: 2px;
+}
+
+/* ------------------------------------------------------------------------- answers */
+
+.answer {
+    background: #fff;
+    border-top: 1px solid var(--line);
+    padding: 10px 12px 12px;
+    scroll-margin-top: 50px;
+    border-left: 4px solid transparent;
+}
+.answer:last-child {
+    border-radius: 0 0 8px 8px;
+}
+.answer.approved {
+    border-left-color: #4ade80;
+}
+.answer.changed {
+    border-left-color: #f59e0b;
+}
+.answer.doubtful:not(.approved) {
+    box-shadow: inset 0 0 0 2px #fca5a5;
+}
+.answer.focused {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+.answer-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+.answer-body {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+}
+.scans {
+    flex: 1 1 520px;
+    max-width: 720px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.answer-side {
+    flex: 1 1 320px;
+    min-width: 0;
+}
+.block {
+    margin-bottom: 10px;
+}
+.block-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.scan {
+    position: relative;
+}
+.scan.picking svg {
+    cursor: crosshair;
+    outline: 2px dashed var(--accent);
+}
+svg.region-view {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid #d1d5db;
+    background: #fff;
+}
+.scan-placeholder {
+    height: 160px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px dashed #d1d5db;
+    color: var(--muted);
+    background: var(--panel);
+}
+.page-button {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    font-size: 11px;
+    padding: 0 6px;
+    opacity: 0.6;
+}
+.page-button:hover {
+    opacity: 1;
+}
+.gs-annotation-box p,
+.gs-annotation-box ul {
+    margin: 0;
+}
+.gs-linked {
+    display: flex;
+    align-items: baseline;
+}
+
+.tag {
+    font-size: 11.5px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: #f3f4f6;
+    color: var(--muted);
+    white-space: nowrap;
+}
+.tag.bad {
+    background: var(--bad-bg);
+    color: var(--bad);
+}
+.tag.warn {
+    background: var(--warn-bg);
+    color: var(--warn);
+}
+.tag.info {
+    background: #f5f3ff;
+    color: var(--info);
+}
+.tag.attention {
+    background: #ede9fe;
+    color: var(--info);
+    font-weight: 600;
+}
+.tag.own {
+    background: #eef2ff;
+    color: #4338ca;
+}
+.confidence {
+    font-size: 11.5px;
+    color: var(--muted);
+}
+.confidence.low {
+    color: var(--bad);
+    font-weight: 600;
+}
+
+.transcription .tabs {
+    display: flex;
+    gap: 2px;
+    align-items: center;
+    margin-bottom: 4px;
+}
+.transcription .tabs button {
+    font-size: 12px;
+    padding: 0 8px;
+    border-radius: 10px;
+}
+.transcription .tabs button[aria-selected="true"] {
+    background: var(--ink);
+    color: #fff;
+    border-color: var(--ink);
+}
+.transcription .tabs .confidence {
+    margin-left: 6px;
+}
+.transcription .transcribed {
+    padding: 6px 10px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: #fffef8;
+    font-size: 15px;
+    overflow-x: auto;
+}
+.transcription .transcribed p {
+    margin: 0.15em 0;
+}
+pre.source {
+    white-space: pre-wrap;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 6px 8px;
+    margin: 0;
+}
+
+.grade {
+    font-size: 13.5px;
+}
+.grade.from-group {
+    color: #374151;
+}
+.grade-score {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    flex-wrap: wrap;
+}
+.grade-score strong {
+    font-size: 16px;
+}
+
+.grade-comment {
+    border-left: 3px solid #fde68a;
+    padding: 2px 8px;
+    margin: 4px 0;
+    background: #fffdf0;
+}
+
+ol.annotations {
+    margin: 0;
+    padding-left: 20px;
+}
+.annotation {
+    margin: 2px 0;
+}
+.annotation .kind {
+    font-size: 11px;
+    text-transform: uppercase;
+    font-weight: 600;
+    margin-right: 4px;
+}
+.annotation.achieved .kind {
+    color: var(--good);
+}
+.annotation.missing .kind {
+    color: var(--warn);
+}
+.annotation.error .kind {
+    color: var(--bad);
+}
+.annotation.note .kind {
+    color: var(--muted);
+}
+.annotation .linked {
+    font-weight: 600;
+    margin-right: 4px;
+}
+.annotation-text p {
+    display: inline;
+    margin: 0;
+}
+
+/* ------------------------------------------------------------------------ feedback */
+
+.composer {
+    border: 1px solid #bfdbfe;
+    background: #eff6ff;
+    border-radius: 6px;
+    padding: 8px;
+    margin: 6px 0;
+}
+.composer.small {
+    background: #fff;
+}
+.composer .preview {
+    background: #fff;
+    border-radius: 4px;
+    padding: 4px 8px;
+    margin-top: 4px;
+}
+.composer .propose {
+    background: #fff;
+    border-radius: 4px;
+    padding: 6px 8px;
+    margin: 4px 0;
+}
+.composer .propose p {
+    margin: 0;
+    display: inline;
+}
+.group-pick {
+    display: block;
+    margin: 4px 0;
+}
+ul.thread {
+    list-style: none;
+    padding: 0;
+    margin: 6px 0;
+}
+.feedback {
+    border: 1px solid #c7d2fe;
+    border-radius: 6px;
+    padding: 6px 8px;
+    margin-bottom: 6px;
+    background: #fff;
+}
+.feedback.resolved {
+    opacity: 0.6;
+    border-color: var(--line);
+}
+.feedback.waiting {
+    border-color: #93c5fd;
+}
+.feedback-head {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    font-size: 12px;
+}
+.feedback-head .state {
+    color: var(--accent);
+}
+.feedback-head .when {
+    margin-left: auto;
+}
+.pin-number {
+    background: var(--accent);
+    color: #fff;
+    border-radius: 50%;
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 11px;
+}
+.message {
+    margin: 4px 0;
+    padding: 2px 0 2px 8px;
+    border-left: 3px solid #93c5fd;
+}
+.message.ai {
+    border-left-color: #c4b5fd;
+    background: #faf5ff;
+}
+.message.ai.declined {
+    border-left-color: #fca5a5;
+}
+.message.ai.question {
+    border-left-color: #f59e0b;
+}
+.message p {
+    margin: 0.1em 0;
+}
+.message .who {
+    font-size: 11px;
+    color: var(--muted);
+}
+.proposal {
+    font-size: 12.5px;
+    color: #1e40af;
+}
+.feedback-actions {
+    display: flex;
+    gap: 4px;
+}
+.feedback-actions button {
+    font-size: 12px;
+    padding: 0 8px;
+}
+
+/* ------------------------------------------------------------------------- dialogs */
+
+dialog.dialog {
+    border: none;
+    border-radius: 10px;
+    padding: 0;
+    width: min(720px, 94vw);
+    max-height: 90vh;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.25);
+    display: flex;
+    flex-direction: column;
+}
+dialog.dialog:not([open]) {
+    display: none;
+}
+dialog.dialog.wide {
+    width: min(1100px, 96vw);
+}
+dialog::backdrop {
+    background: rgba(17, 24, 39, 0.45);
+}
+dialog.dialog > header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--line);
+}
+/* Under a dialog's header, over what scrolls. */
+.dialog-bar {
+    flex: none;
+    padding: 6px 16px;
+    border-bottom: 1px solid var(--line);
+}
+/* The whole page: what is drawn on the answer, each can be turned off. */
+.page-toggles {
+    display: flex;
+    gap: 16px;
+    font-size: 13px;
+    user-select: none;
+}
+.page-toggles label {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+}
+.page-toggles label:has(input:disabled) {
+    cursor: default;
+    color: var(--muted);
+}
+/* The extracted text over the whole page, when the AI didn't place it on the scan. */
+.page-unplaced {
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+    font-size: 15px;
+    line-height: 1.3;
+}
+/* ‹ Back, before a dialog's title (the full page: back to where you were). */
+dialog.dialog > header .back-button {
+    flex: none;
+    margin-right: 12px;
+    padding: 2px 10px;
+}
+dialog.dialog > header .back-button + .dialog-head {
+    flex: 1;
+    min-width: 0;
+}
+.dialog-body {
+    padding: 12px 16px 16px;
+    overflow: auto;
+}
+pre.instructions {
+    white-space: pre-wrap;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 10px 12px;
+    max-height: 60vh;
+    overflow: auto;
+}
+svg.page-view {
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--line);
+}
+ul.help li {
+    margin: 6px 0;
+}
+
+.waiting-page {
+    max-width: 680px;
+    margin: 60px auto;
+    padding: 0 20px;
+}
+.waiting-page h1 {
+    font-size: 22px;
+    margin-bottom: 12px;
+}
+.waiting-page p {
+    margin: 0.8em 0;
+}
+
+/* Math, typeset by Temml as MathML (from the userscript's rubric-tool.css). */
+.math {
+    font-family: "Cambria Math", "STIX Two Math", "Latin Modern Math", "Times New Roman", serif;
+    font-size: 1.08em;
+    white-space: pre-wrap;
+}
+.math.display {
+    display: block;
+    text-align: center;
+    margin: 0.2em 0;
+}
+.math.typeset {
+    font-family: inherit;
+    font-size: 1em;
+    white-space: normal;
+}
+.math.typeset math {
+    font-family: "STIX Two Math", "Latin Modern Math", "Cambria Math", math;
+    font-size: 1.08em;
+}
+.math.unread {
+    color: var(--bad);
+}
+.problems.only-notes {
+    background: var(--panel);
+    border-color: var(--line);
+}
+
+/* ---------------------------------------------------------------- the rubric review */
+
+/* The selected question's stages, under it in the sidebar: 1 Rubric → 2 Marking. */
+ol.steps {
+    list-style: none;
+    margin: -2px 0 8px 14px;
+    padding: 4px 0 2px 0;
+    position: relative;
+}
+/* The line joining the steps. */
+ol.steps::before {
+    content: "";
+    position: absolute;
+    left: 10px;
+    top: 22px;
+    bottom: 22px;
+    width: 2px;
+    background: #d1d5db;
+}
+ol.steps:has(.step.done:first-child)::before {
+    background: #86efac;
+}
+.side ol.steps li button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    margin: 0;
+    padding: 5px 8px 5px 0;
+    border: none;
+    background: none;
+    text-align: left;
+    box-shadow: none;
+    grid-template-columns: none;
+}
+.side ol.steps li button:hover:not(:disabled) {
+    background: #eef2f7;
+}
+.side ol.steps li.shown button {
+    background: #e0e7ff;
+    border-radius: 6px;
+}
+.step-dot {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    font-weight: 700;
+    border: 2px solid #9ca3af;
+    background: #fff;
+    color: #6b7280;
+}
+.step.active .step-dot {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #fff;
+}
+.step.done .step-dot {
+    border-color: #22c55e;
+    background: #22c55e;
+    color: #fff;
+}
+.step.waiting .step-dot,
+.step.skipped .step-dot {
+    border-style: dashed;
+}
+.step-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+}
+.step-label {
+    font-weight: 600;
+}
+.step.waiting .step-label,
+.step.skipped .step-label {
+    color: var(--muted);
+}
+.step-note {
+    font-size: 12px;
+    color: var(--muted);
+}
+.step.active .step-note {
+    color: var(--accent);
+}
+.stage-badge {
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 1px 8px;
+    border-radius: 10px;
+    background: #e0e7ff;
+    color: #3730a3;
+}
+.stage-tag {
+    font-size: 11px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: var(--warn-bg);
+    color: var(--warn);
+}
+.stage-tag.ok {
+    background: var(--good-bg);
+    color: var(--good);
+}
+.stage1 {
+    max-width: 1100px;
+}
+
+.stage-heading {
+    margin: 22px 0 4px;
+    font-size: 15px;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 4px;
+}
+.rationale {
+    color: #374151;
+}
+.rationale p {
+    margin: 0.1em 0;
+}
+.previous {
+    color: var(--muted);
+}
+.previous p,
+.struck p {
+    display: inline;
+    margin: 0;
+}
+.struck {
+    text-decoration: line-through;
+    color: var(--muted);
+}
+.snippets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 6px 0;
+}
+figure.snippet {
+    margin: 0;
+    width: 260px;
+}
+figure.snippet.wide {
+    width: 440px;
+    flex: none;
+}
+figure.snippet svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: 260px;
+    border: 1px solid #d1d5db;
+    background: #fff;
+    cursor: zoom-in;
+}
+figure.snippet figcaption {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+}
+figure.snippet figcaption p {
+    display: inline;
+    margin: 0;
+}
+.scan-placeholder.small {
+    height: 90px;
+    font-size: 12px;
+}
+.borderline-card {
+    border: 1px solid #fde68a;
+    background: #fffdf5;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+}
+.borderline-card.decided {
+    border-color: #86efac;
+    background: #fbfffc;
+}
+.borderline-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px 16px;
+    margin: 6px 0;
+}
+.borderline-row > figure.snippet.wide {
+    flex: 1 1 300px;
+    width: auto;
+    max-width: 480px;
+}
+.borderline-row > .suggestion {
+    flex: 1 1 300px;
+    margin: 0;
+}
+.borderline-info {
+    min-width: 0;
+}
+.suggestion {
+    margin: 6px 0;
+}
+
+.proposed-group {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 4px 12px 8px;
+    margin-bottom: 10px;
+    background: var(--panel);
+}
+.proposed-group .group-head {
+    padding: 4px 0;
+}
+.proposed-group .group-head h4 {
+    font-size: 14px;
+}
+.problems-list {
+    font-size: 13px;
+}
+
+/* ---------------------------------------- framed: the question as printed, the rubric, the summary */
+
+.framed {
+    position: relative;
+    margin: 12px 0 18px;
+    padding: 24px 14px 12px;
+    background: #e9edf2;
+    border: 1px solid #cbd3dc;
+    border-left: 5px solid #334155;
+    border-radius: 8px;
+    max-width: 1100px;
+}
+.framed.printed {
+    max-width: 940px;
+}
+.framed-label {
+    position: absolute;
+    top: 5px;
+    left: 12px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: #334155;
+}
+.framed svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    background: #fff;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18);
+}
+.framed svg + svg {
+    margin-top: 8px;
+}
+.framed-body {
+    background: #fff;
+    padding: 10px 14px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18);
+    border-radius: 2px;
+}
+.framed-body p {
+    margin: 0.2em 0;
+}
+.printed .framed-body {
+    font-size: 15px;
+}
+
+/* ------------------------------------------------------------------- panels, sections */
+
+.panel {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: #fff;
+    margin: 0 0 18px;
+    max-width: 1100px;
+}
+.panel > h3 {
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    margin-bottom: 4px;
+}
+.panel-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding: 0 0 8px;
+}
+.panel-head h3 {
+    font-size: 15px;
+}
+.rubric-status {
+    font-size: 12.5px;
+    padding: 1px 8px;
+    border-radius: 10px;
+}
+.rubric-status.ok {
+    background: var(--good-bg);
+    color: var(--good);
+}
+.rubric-status.warn {
+    background: var(--warn-bg);
+    color: var(--warn);
+}
+.rubric-status.draft {
+    background: #eef2ff;
+    color: #3730a3;
+}
+.rubric-panel > .thread,
+.rubric-panel > .composer {
+    margin: 4px 0 0;
+}
+.section {
+    margin: 0 0 22px;
+    max-width: 1100px;
+}
+
+/* ------------------------------------------------- the rubric, laid out as the grading site lays it out */
+
+ol.gs-rubric {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 4px;
+}
+.gs-item {
+    position: relative;
+    display: grid;
+    grid-template-columns: 34px 72px minmax(0, 1fr);
+    align-items: stretch;
+    border: 1px solid #d5d9de;
+    border-radius: 4px;
+    margin-bottom: 5px;
+    background: #fff;
+    min-height: 38px;
+}
+.gs-item:hover {
+    border-color: #9aa5b1;
+}
+.gs-item.edited {
+    border-color: #a78bfa;
+}
+.gs-item.added {
+    border-style: dashed;
+    border-color: #a78bfa;
+}
+.gs-key {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #eef0f3;
+    border-right: 1px solid #d5d9de;
+    border-radius: 4px 0 0 4px;
+    font-weight: 700;
+    color: #1f4e5f;
+}
+.exemplar-head .gs-key {
+    width: 26px;
+    height: 26px;
+    border: 1px solid #d5d9de;
+    border-radius: 4px;
+    flex: none;
+}
+.gs-points {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 0 6px;
+    border-right: 1px solid #eef0f3;
+    font-weight: 700;
+}
+.gs-points input {
+    width: 3.4em;
+    font-weight: 700;
+    text-align: right;
+    border-color: transparent;
+    background: transparent;
+    padding: 2px 4px;
+}
+.gs-points span {
+    font-size: 12px;
+    color: var(--muted);
+    font-weight: 400;
+}
+.gs-desc {
+    padding: 4px 6px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+.gs-desc textarea {
+    border-color: transparent;
+    background: transparent;
+    resize: none;
+    overflow: hidden;
+    font-size: 14px;
+    padding: 4px 6px;
+}
+.gs-item:hover input,
+.gs-item:hover textarea {
+    border-color: #e5e7eb;
+}
+.gs-points input:focus,
+.gs-desc textarea:focus {
+    border-color: var(--accent) !important;
+    background: #fff;
+    outline: none;
+}
+.gs-desc .preview {
+    font-size: 13px;
+    padding: 0 6px 2px;
+    color: #374151;
+}
+.gs-desc .preview p {
+    margin: 0;
+}
+.gs-tags {
+    display: flex;
+    gap: 4px;
+    padding: 0 6px 2px;
+}
+/* Move and remove: over the row's top right corner, while the pointer is on the row. */
+.gs-tools {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    display: flex;
+    background: rgba(255, 255, 255, 0.92);
+    border-radius: 4px;
+    opacity: 0;
+}
+.gs-item:hover .gs-tools,
+.gs-item:focus-within .gs-tools {
+    opacity: 1;
+}
+.gs-rubric-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+    font-size: 13px;
+}
+
+/* -------------------------------------------------------------------------- exemplars */
+
+.exemplar {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 12px 10px;
+    margin-bottom: 10px;
+    background: #fff;
+}
+.exemplar-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+.exemplar-title p {
+    display: inline;
+    margin: 0;
+    font-weight: 600;
+}
+.exemplar .previous {
+    font-size: 13px;
+    margin-bottom: 4px;
+}
+ol.gs-rubric.readonly {
+    padding: 8px 0 0;
+}
+.gs-rubric.readonly .gs-item {
+    grid-template-columns: 34px 72px minmax(0, 1fr) auto auto;
+}
+.gs-rubric.readonly .gs-tags {
+    align-items: center;
+    padding: 0 6px;
+}
+.gs-rubric.readonly .gs-desc {
+    padding: 6px 12px;
+}
+.gs-rubric.readonly .gs-desc p {
+    margin: 0;
+}
+.gs-count {
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+    font-size: 12.5px;
+    white-space: nowrap;
+}
+
+/* ---------------------------------------------------- the original rubric beside the proposed one */
+
+.choose {
+    display: inline-flex;
+    border: 1px solid #c3cad3;
+    border-radius: 6px;
+    overflow: hidden;
+    background: #fff;
+}
+.choose button {
+    border: none;
+    border-radius: 0;
+    padding: 3px 10px;
+}
+.choose button + button {
+    border-left: 1px solid #c3cad3;
+}
+.choose button.chosen {
+    background: #334155;
+    color: #fff;
+}
+.rubric-compare .compare-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+    align-items: stretch;
+    margin-bottom: 5px;
+}
+.rubric-compare.two .compare-row,
+.rubric-compare.two .compare-head {
+    grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1.25fr);
+}
+/* Too narrow for the columns side by side: each original line above the line it becomes, then its choice. */
+.rubric-compare {
+    container-type: inline-size;
+}
+@container (max-width: 520px) {
+    /* Each changed line: its original, greyed, then what it becomes, indented behind an arrow (|_>). */
+    .rubric-compare.two .compare-row {
+        grid-template-columns: 28px minmax(0, 1fr);
+        grid-template-areas: "original original" "arrow line";
+        gap: 3px 0;
+        margin-bottom: 10px;
+    }
+    .rubric-compare.two .compare-row > .gs-item.original,
+    .rubric-compare.two .compare-row > .gs-item.no-original {
+        grid-area: original;
+        opacity: 0.6;
+        font-size: 12.5px;
+        min-height: 0;
+    }
+    .rubric-compare.two .compare-row > .compare-arrow {
+        grid-area: arrow;
+        position: relative;
+        font-size: 0;
+    }
+    .rubric-compare.two .compare-row > .compare-arrow::before {
+        content: "";
+        position: absolute;
+        left: 12px;
+        top: -3px;
+        width: 10px;
+        height: 50%;
+        border-left: 2px solid #94a3b8;
+        border-bottom: 2px solid #94a3b8;
+        border-bottom-left-radius: 4px;
+    }
+    .rubric-compare.two .compare-row > .compare-arrow::after {
+        content: "";
+        position: absolute;
+        left: 21px;
+        top: calc(50% - 6px);
+        border: 5px solid transparent;
+        border-left: 7px solid #94a3b8;
+    }
+    .rubric-compare.two .compare-row > .gs-item:not(.original):not(.no-original) {
+        grid-area: line;
+    }
+    /* Unchanged and new lines: just the line. */
+    .rubric-compare.two .compare-row.same,
+    .rubric-compare.two .compare-row.no-original-row {
+        grid-template-areas: "line line";
+        margin-bottom: 5px;
+    }
+    .rubric-compare.two .compare-row.same > .gs-item.original,
+    .rubric-compare.two .compare-row.same > .compare-arrow,
+    .rubric-compare.two .compare-row.no-original-row > .gs-item.none.no-original,
+    .rubric-compare.two .compare-row.no-original-row > .compare-arrow {
+        display: none;
+    }
+    .rubric-compare.two .compare-head {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .rubric-compare.two .compare-head > span:empty {
+        display: none;
+    }
+}
+.compare-head {
+    display: grid;
+    gap: 6px;
+    align-items: end;
+    margin-bottom: 4px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #475569;
+}
+.rubric-compare .gs-item {
+    margin-bottom: 0;
+}
+.compare-arrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #64748b;
+    font-size: 16px;
+}
+.gs-item.original {
+    grid-template-columns: 34px 72px minmax(0, 1fr);
+    background: #f8fafc;
+    color: #334155;
+}
+.gs-item.original .gs-desc {
+    padding: 6px 10px;
+}
+.gs-item.original .gs-desc p,
+.gs-item.none p {
+    margin: 0;
+    display: inline;
+}
+.gs-item.none {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-style: dashed;
+    background: transparent;
+    color: var(--muted);
+    font-size: 13px;
+}
+.compare-row.left-out .gs-item.original {
+    opacity: 0.85;
+}
+.column-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.column-head button {
+    text-transform: none;
+    letter-spacing: 0;
+    font-weight: 400;
+    padding: 1px 8px;
+}
+.column-head button.chosen {
+    background: #334155;
+    border-color: #334155;
+    color: #fff;
+}
+
+/* The Send to agent dialog's steps. */
+ol.steps-list {
+    padding-left: 22px;
+}
+ol.steps-list li {
+    margin: 8px 0;
+}
+code.path {
+    display: block;
+    margin: 4px 0;
+    padding: 4px 8px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    word-break: break-all;
+}
+
+/* Undo and redo: in the header, and a note at the bottom after a change that lost something. */
+.undo-buttons {
+    display: inline-flex;
+}
+.undo-buttons button {
+    font-size: 16px;
+    padding: 0 7px;
+}
+.toast.undo-note {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    align-items: center;
+    background: #1f2937;
+    border-color: #1f2937;
+    color: #fff;
+    max-width: 640px;
+}
+.toast.undo-note button {
+    background: transparent;
+    color: #fff;
+    border-color: #6b7280;
+}
+.toast.undo-note button.quiet {
+    border-color: transparent;
+    color: #d1d5db;
+}
+
+/* The rubric not in use, faded (both stay in view); with the original in use, no arrows. */
+.rubric-compare.use-proposed .compare-row > .gs-item.original,
+.rubric-compare.use-proposed .compare-row > .gs-item.no-original,
+.rubric-compare.use-proposed .original-head {
+    opacity: 0.5;
+}
+.rubric-compare.use-original .compare-row > .gs-item:not(.original):not(.no-original),
+.rubric-compare.use-original .proposed-head {
+    opacity: 0.45;
+}
+.rubric-compare .gs-item,
+.rubric-compare .column-head {
+    transition: opacity 0.15s;
+}
+@container (max-width: 520px) {
+    .rubric-compare.two.use-original .compare-row > .gs-item.original {
+        opacity: 1;
+    }
+    .rubric-compare.two.use-original .compare-row > .compare-arrow::before,
+    .rubric-compare.two.use-original .compare-row > .compare-arrow::after {
+        display: none;
+    }
+    .rubric-compare.two.use-original .compare-row.same {
+        grid-template-areas: "original original" "arrow line";
+        margin-bottom: 10px;
+    }
+    .rubric-compare.two.use-original .compare-row.same > .gs-item.original {
+        display: grid;
+    }
+}
+
+/* How the question is graded: a three-way toggle, in the rubric frame. */
+.mode-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 0 8px;
+}
+
+/* The options side by side, joined into one control, each with a line under it for the AI's suggestion. */
+.three-way {
+    display: inline-flex;
+}
+.three-way .option {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+}
+.three-way button {
+    justify-content: center;
+    border: 1px solid #c3cad3;
+    border-radius: 0;
+    background: #fff;
+    padding: 4px 12px;
+}
+.three-way .option + .option button {
+    border-left: none;
+}
+.three-way .option:first-child button {
+    border-radius: 6px 0 0 6px;
+}
+.three-way .option:last-child button {
+    border-radius: 0 6px 6px 0;
+}
+.three-way button.chosen {
+    background: #334155;
+    border-color: #334155;
+    color: #fff;
+}
+.three-way .suggested {
+    min-height: 1.4em;
+    padding-top: 2px;
+    text-align: center;
+    font-size: 11.5px;
+    color: #3730a3;
+}
+.unused {
+    opacity: 0.45;
+}
+
+/* A box led by its prefix ("Reasoning:"), on the prefix's line. */
+.framed-body.prefixed > p:first-of-type {
+    display: inline;
+}
+.framed-body + .framed-body {
+    margin-top: 8px;
+}
+ul.group-list {
+    margin: 4px 0 0;
+    padding-left: 20px;
+}
+ul.group-list li {
+    margin: 2px 0;
+}
+.proposed-group {
+    scroll-margin-top: 12px;
+}
+ul.group-list a {
+    color: var(--accent);
+    text-decoration: none;
+}
+ul.group-list a:hover {
+    text-decoration: underline;
+}
+
+.dialog-head .group-description {
+    margin-top: 2px;
+    font-size: 13.5px;
+}
+.dialog-head .group-description p {
+    margin: 0;
+}
+/* Group Details: its status and the selection, above its comments, left of the settings. */
+.group-details-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    font-size: 13px;
+    margin-bottom: 8px;
+}
+.group-details-counts {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.group-members {
+    display: grid;
+    /* As wide as the zoom says (no wider: so every step of the zoom shows), as many as fit. */
+    grid-template-columns: repeat(auto-fill, min(var(--member-width, 320px), 100%));
+    gap: 8px;
+    margin-top: 8px;
+}
+.group-member {
+    position: relative;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 4px;
+    background: #fff;
+    cursor: pointer;
+}
+.group-member.doubtful {
+    border-color: #ef4444;
+    box-shadow: 0 0 0 2px #fca5a5;
+}
+.group-member.selected {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px #93c5fd;
+    background: #eff6ff;
+}
+.group-member.doubtful.selected {
+    box-shadow: 0 0 0 2px #fca5a5, 0 0 0 4px #93c5fd;
+}
+.group-member .member-check {
+    position: absolute;
+    top: 3px;
+    right: 3px;
+    margin: 0;
+    z-index: 2;
+    width: 16px;
+    height: 16px;
+}
+/* A card's line over its scan (a spot check: its group). */
+.group-member .member-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 2px 4px;
+    font-size: 13px;
+}
+.group-member footer {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    padding: 2px 2px 0;
+    font-size: 12px;
+}
+/* "#6 p. 11": which answer, and its page (a click shows it), over the scan's upper left. */
+.scan-badge {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    z-index: 1;
+    font-size: 11px;
+    font-weight: 400;
+    color: #64748b;
+    padding: 0 5px;
+    background: rgba(255, 255, 255, 0.75);
+    border: 1px solid rgba(148, 163, 184, 0.45);
+    border-radius: 3px;
+}
+.scan-badge:hover {
+    color: var(--ink);
+    background: #fff;
+    border-color: #94a3b8;
+}
+
+.proposed-group h4 a {
+    color: inherit;
+    text-decoration: none;
+}
+.proposed-group h4 a:hover {
+    color: var(--accent);
+    text-decoration: underline;
+}
+
+/* A section that opens and closes by its heading (Exemplars). */
+details.collapsible-section > summary {
+    cursor: pointer;
+    list-style: none;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+}
+details.collapsible-section > summary::-webkit-details-marker {
+    display: none;
+}
+details.collapsible-section > summary::before {
+    content: "▸";
+    color: var(--muted);
+}
+details.collapsible-section[open] > summary::before {
+    content: "▾";
+}
+
+/* Typeset until clicked; then the source, to edit. */
+.md-view {
+    padding: 5px 7px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    cursor: text;
+    font-size: 14px;
+    min-height: 1.6em;
+}
+.md-view:hover {
+    border-color: #e5e7eb;
+}
+.md-view:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+.md-view p {
+    margin: 0;
+}
+
+/* The typeset text and its editing box fade in as they replace each other. */
+.md-editable > .md-view,
+.md-editable > textarea {
+    animation: md-in 0.18s ease;
+}
+@keyframes md-in {
+    from {
+        opacity: 0;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .md-editable > .md-view,
+    .md-editable > textarea {
+        animation: none;
+    }
+}
+
+details.collapsible-section > summary.stage-heading {
+    font-weight: 600;
+    font-size: 15px;
+}
+
+/* The whole rubric with a grade's items selected, as the grading site shows it. */
+.rubric-selection {
+    margin: 4px 0;
+}
+.selection-score {
+    font-size: 13px;
+    margin-bottom: 3px;
+}
+.selection-score strong {
+    font-size: 15px;
+}
+ol.selection-items {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+ol.selection-items li {
+    display: grid;
+    grid-template-columns: 26px 44px minmax(0, 1fr) auto;
+    align-items: center;
+    border: 1px solid #dde1e6;
+    border-radius: 4px;
+    background: #fff;
+    color: #6b7280;
+    font-size: 13px;
+    min-height: 28px;
+}
+ol.selection-items li.applied {
+    background: #e7f0fe;
+    border-color: #7aa7ef;
+    color: var(--ink);
+}
+ol.selection-items li.missing {
+    background: var(--bad-bg);
+    border-color: #fca5a5;
+}
+.sel-key {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #eef0f3;
+    border-right: 1px solid #dde1e6;
+    border-radius: 4px 0 0 4px;
+    font-weight: 700;
+    color: #1f4e5f;
+    font-size: 12px;
+}
+li.applied .sel-key {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #fff;
+}
+.sel-points {
+    padding: 0 6px;
+    font-weight: 600;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.sel-description {
+    padding: 3px 6px;
+}
+.sel-description p {
+    margin: 0;
+    display: inline;
+}
+.sel-tick {
+    padding: 0 8px;
+    color: #2563eb;
+    font-weight: 700;
+}
+.rubric-selection.compact ol.selection-items li {
+    min-height: 24px;
+    font-size: 12.5px;
+}
+.group-details-rubric {
+    max-width: 640px;
+    margin: 6px 0;
+}
+/* Group Details: its comments (when there are any); the view's settings; the rubric, on the right. */
+.group-details-top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    align-items: flex-start;
+}
+.group-details-main {
+    flex: 1 1 0;
+    min-width: 260px;
+}
+.group-details-top .group-details-comments {
+    flex: 1 1 100%;
+    min-width: 0;
+}
+.group-details-top .view-settings {
+    flex: none;
+    margin-left: auto;
+}
+.group-details-top .group-details-rubric {
+    flex: 0 1 430px;
+    min-width: 300px;
+    margin: 0;
+}
+.group-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px 16px;
+    margin: 6px 0;
+}
+/* Side by side as long as one example and the rubric fit; more examples wrap in their column. */
+/* A group's answers stacked, fading out towards the bottom: a click shows them all. */
+.group-row > .group-deck {
+    flex: 2 1 260px;
+    max-width: 640px;
+    position: relative;
+    max-height: 230px;
+    overflow: hidden;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: flex-start;
+    gap: 4px;
+    cursor: pointer;
+    border-radius: 6px;
+}
+.group-deck::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 90px;
+    background: linear-gradient(to bottom, rgba(249, 250, 251, 0), var(--panel));
+    pointer-events: none;
+}
+.group-deck figure.snippet {
+    flex: none;
+}
+.group-deck figure.snippet svg {
+    cursor: pointer;
+    max-height: none;
+}
+.group-deck:hover figure.snippet svg,
+.group-deck:focus-visible figure.snippet svg {
+    border-color: var(--accent);
+}
+.group-row > .group-rubric {
+    flex: 1 1 280px;
+    max-width: 520px;
+}
+figure.snippet .scan-placeholder {
+    max-height: 260px;
+}
+/* A placeholder in the shape of the scan to come: its proportions inside its border, as the drawn scan's are. */
+.scan-placeholder.shaped {
+    box-sizing: content-box;
+    width: calc(100% - 2px);
+    height: auto;
+    min-height: 0;
+}
+
+/* Questions for you: the agent's questions, General or Check my conclusion. */
+.asks-panel {
+    border-left-color: #6d28d9;
+    background: #eeeaf6;
+}
+.asks-open {
+    color: #6d28d9;
+}
+.asks-done {
+    color: var(--good);
+}
+.ask-card + .ask-card {
+    margin-top: 8px;
+}
+.ask-card.answered {
+    opacity: 0.85;
+}
+.ask-head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+.ask-text {
+    font-size: 14.5px;
+}
+.ask-text p {
+    margin: 0.2em 0;
+}
+.answered-tag {
+    background: var(--good-bg);
+    color: var(--good);
+}
+.ask-buttons .option-button p {
+    margin: 0;
+    display: inline;
+}
+.ask-count {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 0 5px;
+    border-radius: 8px;
+    background: #ede9fe;
+    color: #6d28d9;
+}
+
+/* Questions for you, in short: a line per kind, each going through them. */
+.asks-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px;
+}
+.asks-kind {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 6px 10px;
+    border-radius: 6px;
+    color: inherit;
+    text-decoration: none;
+}
+.asks-kind:hover {
+    background: #f5f3ff;
+}
+.asks-kind .go {
+    margin-left: auto;
+    color: var(--muted);
+}
+.asks-nav {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+.asks-dots {
+    display: inline-flex;
+    gap: 4px;
+}
+.dot-button {
+    min-width: 26px;
+    justify-content: center;
+    padding: 1px 6px;
+    font-size: 12px;
+}
+.dot-button.done {
+    background: var(--good-bg);
+    border-color: #86efac;
+    color: var(--good);
+}
+.dot-button.current {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+}
+.page-placeholder {
+    width: 100%;
+    border: 1px solid var(--line);
+    background: #f8fafc;
+}
+svg.page-view image {
+    animation: md-in 0.2s ease;
+}
+
+/* The answers a question refers to, as pictures. */
+.ask-refs {
+    margin: 8px 0;
+}
+.ref-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 8px;
+    margin-top: 4px;
+}
+.ref-card {
+    position: relative;
+    margin: 0;
+    cursor: zoom-in;
+}
+.ref-card figure.snippet {
+    width: 100%;
+}
+.ref-card figcaption {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+}
+.ref-card figcaption p {
+    margin: 0;
+}
+
+/* Reviewed or not: a pill that says which. */
+.reviewed-toggle {
+    flex: none;
+    padding: 0 9px;
+    border-radius: 11px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    color: #64748b;
+    font-size: 12px;
+    line-height: 20px;
+}
+.reviewed-toggle:hover {
+    border-color: #94a3b8;
+    color: var(--ink);
+}
+/* Not yet reviewed: still to do, so it stands out. */
+.reviewed-toggle.no {
+    background: #ffedd5;
+    border-color: #fb923c;
+    color: #c2410c;
+    font-weight: 600;
+}
+.reviewed-toggle.no:hover {
+    background: #fed7aa;
+    border-color: #f97316;
+    color: #9a3412;
+}
+.reviewed-toggle.yes {
+    background: var(--good-bg);
+    border-color: #86efac;
+    color: var(--good);
+}
+.reviewed-toggle.changed {
+    background: var(--warn-bg);
+    border-color: #fcd34d;
+    color: var(--warn);
+}
+/* A proposed group in the list: a row that opens its details (›). */
+/* In columns: how many, the score, the group, then (at the right) whether it is reviewed, and ›. */
+ul.group-list {
+    list-style: none;
+    padding-left: 0;
+    display: grid;
+    grid-template-columns: auto auto auto 1fr auto auto;
+    row-gap: 2px;
+}
+ul.group-list > li {
+    display: contents;
+}
+ul.group-list a.group-link {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    justify-items: start;
+    column-gap: 8px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    color: inherit;
+    text-decoration: none;
+}
+ul.group-list a.group-link:hover {
+    background: #eff6ff;
+}
+ul.group-list a.group-link:hover .group-name,
+.proposed-group h4 a:hover .group-name {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+ul.group-list .go {
+    margin-left: auto;
+    color: var(--muted);
+}
+.reviewed-toggle.status {
+    cursor: inherit;
+}
+.reviewed-toggle.status:hover {
+    border-color: #cbd5e1;
+    color: #64748b;
+}
+.reviewed-toggle.status.no:hover {
+    background: #ffedd5;
+    border-color: #fb923c;
+    color: #c2410c;
+}
+.reviewed-toggle.status.yes:hover {
+    border-color: #86efac;
+    color: var(--good);
+}
+ul.group-list a.group-link:focus {
+    outline: none;
+}
+ul.group-list a.group-link:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+}
+.group-score {
+    font-size: 13px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.group-score strong {
+    color: var(--ink);
+}
+.ask-answered {
+    margin: 6px 0;
+    padding: 4px 10px;
+    border-left: 3px solid #86efac;
+    background: var(--good-bg);
+}
+.ask-answered p {
+    margin: 0.1em 0;
+}
+
+/* Spot check: a tile per score. */
+.spot-panel {
+    border-left-color: #0f766e;
+    background: #e6f2f1;
+}
+.spot-tiles {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.spot-tile {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    min-width: 90px;
+    padding: 8px 14px;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    color: inherit;
+    text-decoration: none;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.spot-tile:hover {
+    border-color: #0f766e;
+    background: #f0fdfa;
+}
+.spot-score {
+    font-size: 14px;
+    color: var(--muted);
+}
+.spot-score strong {
+    font-size: 20px;
+    color: var(--ink);
+}
+.spot-tile .muted {
+    font-size: 12px;
+}
+.group-member footer p {
+    display: inline;
+    margin: 0;
+}
+
+/* Group Details: the view's settings, in a box of their own beside the rubric. */
+.view-settings {
+    margin: 0;
+    padding: 4px 10px 8px;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+}
+.view-settings legend {
+    padding: 0 4px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+.view-settings .zoom {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+.view-settings .zoom input[type="range"] {
+    width: 100px;
+    accent-color: var(--accent);
+}
+.view-settings .zoom .zoom-level {
+    min-width: 44px;
+    font-variant-numeric: tabular-nums;
+}
+.view-settings .reading-mode {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+/* A choice of a few, side by side (the AI's reading: on the scan / beside it / off). */
+.segmented {
+    display: inline-flex;
+}
+.segmented button {
+    border: 1px solid #c3cad3;
+    border-radius: 0;
+    background: #fff;
+    padding: 1px 8px;
+    font-size: 12px;
+}
+.segmented button + button {
+    border-left: none;
+}
+.segmented button:first-child {
+    border-radius: 5px 0 0 5px;
+}
+.segmented button:last-child {
+    border-radius: 0 5px 5px 0;
+}
+.segmented button.chosen {
+    background: #334155;
+    border-color: #334155;
+    color: #fff;
+}
+
+/* The AI's reading on the scan: each piece over the writing it reads. */
+.reading-overlay {
+    pointer-events: none;
+}
+/* Only what is drawn is pointed at (to bring it on top), not the room round it. */
+.reading-overlay .overlay-piece,
+.annotation-mark .gs-annotation-box {
+    pointer-events: auto;
+}
+.annotation-mark foreignObject {
+    pointer-events: none;
+}
+.overlay-place {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.overlay-piece {
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    width: max-content;
+    padding: 0 0.15em;
+    line-height: 1.1;
+    white-space: nowrap;
+    color: #1d4ed8;
+    background: rgba(255, 255, 255, 0.9);
+    border: 0.04em dashed #60a5fa;
+    border-radius: 0.15em;
+}
+.overlay-piece p {
+    margin: 0;
+}
+/* The reading under the scan, when the AI didn't say where on it each piece is. */
+.group-member .member-reading.below {
+    margin-top: 4px;
+    padding: 4px 6px 2px;
+    border-left: none;
+    border-top: 1px dashed var(--line);
+}
+/* Drawn as the reading on the scan is: blue, in a dashed blue box. */
+.group-member .member-reading.below .transcribed,
+.page-unplaced .transcribed {
+    display: inline-block;
+    max-width: 100%;
+    box-sizing: border-box;
+    padding: 1px 6px;
+    color: #1d4ed8;
+    background: #fff;
+    border: 1px dashed #60a5fa;
+    border-radius: 3px;
+}
+/* "Show the whole page". */
+.eye-icon {
+    vertical-align: -0.2em;
+}
+/* A bar along a dialog's bottom. */
+.dialog-footer {
+    flex: none;
+    padding: 8px 16px;
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+    border-radius: 0 0 10px 10px;
+}
+/* Buttons in a dialog's header, left of ✕. */
+dialog.dialog > header .dialog-actions {
+    flex: none;
+    margin: 0 10px 0 auto;
+    padding-left: 12px;
+}
+/* Group Details: ‹ Previous group, where it is, Next group ›. */
+.group-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+}
+.group-nav .muted {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+dialog.dialog.tall {
+    height: 90vh;
+}
+dialog.dialog.tall > .dialog-body {
+    flex: 1;
+    min-height: 0;
+}
+/* Group Details: only the answers scroll; the buttons, the group and its rubric stay put. */
+dialog.dialog.tall > .dialog-body:has(> .group-body) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding-bottom: 0;
+}
+.group-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+.group-body > .group-details-top {
+    flex: none;
+    max-height: 45%;
+    overflow: auto;
+    /* Grey, edge to edge, to set it apart from the answers below. */
+    margin: -12px -16px 0;
+    padding: 12px 16px;
+    background: #f3f4f6;
+}
+.group-body > .group-details-top .view-settings {
+    background: #fff;
+}
+/* "Select all", on the line over the answers, at their left: it takes no room of its own. */
+.members-select-row {
+    position: relative;
+    height: 0;
+    /* Over the scroll glow (z-index 40) along the answers' top. */
+    z-index: 45;
+}
+.members-select {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform: translateY(-50%);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.members-select-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 1px 9px 1px 6px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    font-size: 13px;
+    line-height: 18px;
+    cursor: pointer;
+    user-select: none;
+}
+.members-select-all input {
+    margin: 0;
+    width: 15px;
+    height: 15px;
+}
+.group-body > .group-members {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    align-content: start;
+    margin: 0 -16px;
+    padding: 16px 16px 16px;
+    border-top: 1px solid var(--line);
+}
+/* Group Details: an answer's scan, and beside it the AI's reading (as written). */
+.group-member .member-body.with-reading {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 6px;
+    align-items: start;
+}
+.group-member .member-scans {
+    position: relative;
+    min-width: 0;
+}
+.group-member .member-reading {
+    min-width: 0;
+    padding: 2px 0 2px 8px;
+    border-left: 3px solid #cbd5e1;
+    font-size: 13px;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+    cursor: auto;
+}
+.group-member .member-reading .transcribed {
+    padding: 0;
+}
+/* A transcription's lines; pieces set apart on the page are set apart here. */
+.transcribed .tline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: 3em;
+    min-height: 1.2em;
+}
+.transcribed .tline.indented {
+    padding-left: 3em;
+}
+.transcribed .tline.blank {
+    min-height: 0.6em;
+}
+.transcribed .tpiece p {
+    margin: 0;
+}
+
+/* A group's name, the same everywhere: a tag. */
+.group-name {
+    display: inline-block;
+    padding: 0 7px;
+    border: 1px solid #c7d2fe;
+    border-radius: 5px;
+    background: #eef2ff;
+    color: #3730a3;
+    font-weight: 600;
+    font-size: 0.92em;
+    line-height: 1.5;
+    white-space: normal;
+}
+h2 .group-name {
+    font-size: 0.85em;
+}
+.dialog-head {
+    min-width: 0;
+}
+
+/* A title with tags in it (Group details): its parts centred on one line. */
+.dialog-head h2:has(.group-name) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+}
+.dialog-head h2 .reviewed-toggle {
+    font-weight: 400;
+}
+
+/* More to scroll: a glow along the edge it is past (scroll-glow.ts puts it over the scroller). */
+.scroll-glow {
+    pointer-events: none;
+    z-index: 40;
+    height: 18px;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+.scroll-glow.on {
+    opacity: 1;
+}
+.scroll-glow.glow-top {
+    background: linear-gradient(to bottom, rgba(37, 99, 235, 0.2), rgba(37, 99, 235, 0));
+}
+.scroll-glow.glow-bottom {
+    transform: translateY(-100%);
+    background: linear-gradient(to top, rgba(37, 99, 235, 0.2), rgba(37, 99, 235, 0));
+}
+
+/* Pointed out (a count clicked, like "2 doubtful"): its glow blinks (a doubtful answer's own red one; else blue). */
+.flash {
+    animation: flash 0.22s ease-in-out 2;
+}
+@keyframes flash {
+    50% {
+        box-shadow: 0 0 0 5px var(--flash, rgba(37, 99, 235, 0.7));
+    }
+}
+.doubtful {
+    --flash: #ef4444;
+}
+/* Scrolled to with room round it (clear of "Select all" over the answers). */
+.group-member {
+    scroll-margin: 20px 0 12px;
+}
+/* A tag that does something (shows what it counts). */
+button.tag-button {
+    font: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+    border: none;
+    line-height: inherit;
+}
+button.tag-button:hover {
+    text-decoration: underline;
+}
+
+/* The waiting page, served from elsewhere: how to see a review (save the page beside it, or an agent's server), or open it here. */
+.waiting-options ol {
+    padding-left: 1.4em;
+}
+.waiting-options li {
+    margin: 0 0 14px;
+}
+.waiting-options pre.for-agent {
+    white-space: pre-wrap;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin: 6px 0;
+    font-size: 12.5px;
+}
+.waiting-options input[type="number"] {
+    width: 6em;
+}
+.waiting-open {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0;
+}
+/* Under a snippet: the extracted text the AI didn't place on the scan. */
+.snippet .snippet-unplaced {
+    margin: 6px 0 0;
+    padding: 6px 0 0;
+    border-bottom: none;
+    border-top: 1px solid var(--line);
+}

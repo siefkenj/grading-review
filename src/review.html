@@ -1,0 +1,21 @@
+<!doctype html>
+<!--
+    Grading review page: a person reviews grading an AI agent did on a blinded PDF of exam scans.
+    AI agents: your instructions are in the <script type="text/markdown" id="ai-instructions">
+    element just below (read up to its closing tag). Everything after it is the page's code.
+-->
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Grading review</title>
+        <link rel="icon" href="data:," />
+        <script type="text/markdown" id="ai-instructions">
+<!--AI-INSTRUCTIONS-->
+        </script>
+    </head>
+    <body>
+        <div id="root"></div>
+        <script type="module" src="./main.tsx"></script>
+    </body>
+</html>

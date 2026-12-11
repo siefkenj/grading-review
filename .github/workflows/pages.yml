@@ -1,0 +1,78 @@
+name: Build, test and publish the page
+
+# Type-checks, tests and builds the page in the dev container (.devcontainer/) on every push and pull
+# request, and publishes it to GitHub Pages from main: review.html, at the repository's Pages address,
+# with that address written into its AI instructions (for the link an agent gives the reviewer). In the
+# repository's settings, Pages must be set to deploy from GitHub Actions.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a newer push waits for the one in progress.
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Where the page will be published (its base_url), for the instructions built into it.
+      - id: pages
+        if: github.event_name != 'pull_request'
+        uses: actions/configure-pages@v5
+
+      # In the dev container, the same environment as a local build. The checkout is mounted into the
+      # container, so dist/ is left on the runner for the steps below.
+      - uses: devcontainers/ci@v0.3
+        env:
+          PAGES_URL: ${{ steps.pages.outputs.base_url }}
+        with:
+          push: never
+          env: PAGES_URL
+          runCmd: |
+            set -e
+            npm ci
+            npm run typecheck
+            npm test
+            npm run build
+
+      # The site: review.html, and an index.html that opens it (keeping ?agent=… and the #place).
+      - name: Add an index page
+        run: |
+          printf '%s\n' '<!doctype html><meta charset="utf-8"><title>Grading review</title>' \
+            '<script>location.replace("review.html" + location.search + location.hash)</script>' \
+            '<p><a href="review.html">Grading review</a></p>' > dist/index.html
+
+      # The page on its own, to download from the run (to open from disk, in a review folder).
+      - uses: actions/upload-artifact@v4
+        with:
+          name: review-html
+          path: dist/review.html
+          if-no-files-found: error
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
+        with:
+          path: dist
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
