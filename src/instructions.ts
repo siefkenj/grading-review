@@ -272,7 +272,10 @@ window.${GRADING_CALLBACK}(${JSON.stringify(example, null, 2)});
 - \`format\`, \`version\`: as shown. \`revision\`: 1, then one more each time you write the file.
   \`updated\`: when (ISO 8601). \`grader\`: who graded. \`summary\`: what this revision changed (the
   page shows it when it loads the new revision).
-- \`pdf\`: the blinded PDF's file name (in the review folder) and its number of pages.
+- \`pdf\`: the blinded PDF's file name (in the review folder), its number of pages, and \`data\`: the
+  PDF itself, in base64, so the page has the scans with no other file to find (opened from where it
+  is published, or from ${GRADING_SCRIPT} alone). In Python: \`base64.b64encode(open(pdf, "rb").read()).decode()\`.
+  The page reads the scans from it once, not on every reload.
 - \`assignment\`: as in *-grading.json.
 - \`questions\`: each question you grade (only questions without parts: "5.1", not "5"):
   - \`mode\`: the grading style the marking follows (\`"groups"\`, \`"groups+comments"\` or
@@ -536,7 +539,7 @@ done.
 
 The reviewer exports the rubric from the page (*Export rubric*: the approved rubrics,
 as \`rubric.json\`, for the *Rubric JSON* tool), if the grading is to go to the grading site, and
-the grading (*Export grading*, in the page's top bar: the \`grading\` part, all of it or only the approved
+the grading (*Download grading*, in the page's top bar: the \`grading\` part, all of it or only the approved
 answers, as \`offline-grading.json\`, for the *Upload external grading* tool).
 Bad scans stay in the group titled exactly "${SCAN_GROUP_TITLE}", ungraded, for a person to check.
 `;

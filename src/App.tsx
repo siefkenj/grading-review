@@ -226,7 +226,16 @@ export function App() {
     React.useEffect(() => {
         if (!model || pdf?.name === model.data.pdf.file) return;
         const name = model.data.pdf.file;
+        const embedded = model.data.pdf.data;
         (async () => {
+            // In ai-grading.js itself: nothing else to find.
+            if (typeof embedded === "string" && embedded.length) {
+                const response = await fetch(`data:application/pdf;base64,${embedded}`).catch(() => null);
+                if (response?.ok) {
+                    await loadPdf(name, await response.arrayBuffer(), false);
+                    return;
+                }
+            }
             if (agentBase() || location.protocol.startsWith("http")) {
                 const response = await fetch(`${agentBase()}${encodeURIComponent(name)}`).catch(() => null);
                 if (response?.ok) {
@@ -245,7 +254,7 @@ export function App() {
             }
         })();
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [model?.data.pdf.file, folder]);
+    }, [model?.data.pdf.file, !!model?.data.pdf.data, folder]);
     const latestPdf = React.useRef<OpenPdf | null>(null);
     async function loadPdf(name: string, bytes: ArrayBuffer, keep: boolean) {
         try {
@@ -853,15 +862,15 @@ export function App() {
                             </button>
                         </span>
                         {sent && <span className="save-state">{sent}</span>}
-                        <button onClick={() => setDialog("export")} title={`The grading, as offline-grading.json, for the canvas-quiz-stats userscript's Upload external grading tool`}>
-                            ⤓ Export grading
-                        </button>
                         <button
                             className={unsaved ? "primary" : ""}
                             onClick={() => send()}
                             title={`${unsaved ? "Your feedback has changes the agent hasn't had. " : ""}Ctrl+S. ${agent ? `Goes straight to ${agent.name}.` : folderOk ? `Saved as ${FEEDBACK_FILE} in “${folder!.folder.name}”.` : `Saved as ${FEEDBACK_FILE}, for the agent.`}`}
                         >
                             {unsaved ? "● " : ""}Send to agent
+                        </button>
+                        <button onClick={() => setDialog("export")} title={`The grading, as offline-grading.json, for the canvas-quiz-stats userscript's Upload external grading tool`}>
+                            ⤓ Download grading
                         </button>
                         <Menu>
                             {canUseFolders() && !agent && (
@@ -1857,7 +1866,7 @@ function ExportDialog({ model, status, feedback, onClose }: { model: Model; stat
     const errors = [...model.problems, ...model.questions.flatMap((q) => q.problems)].filter((p) => p.severity === "error").length;
     const proposed = model.questions.flatMap((q) => q.items.filter((i) => i.proposed).map((i) => `${q.number}: ${i.description}`));
     return (
-        <Dialog title="Export for upload" onClose={onClose} wide>
+        <Dialog title="Download grading" onClose={onClose} wide>
             <p>
                 The AI's grading as an <em>offline-grading</em> file, for the canvas-quiz-stats userscript's <strong>Upload external grading</strong> tool (on the assignment's Grade Submissions page).
             </p>

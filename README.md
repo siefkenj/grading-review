@@ -11,7 +11,7 @@ server and no network. Open it straight from disk.
 ```
 review folder/
   review.html               copied from dist/
-  <blinded PDF>.pdf
+  <blinded PDF>.pdf          (not needed if ai-grading.js embeds it, as pdf.data)
   ai-grading.js             the agent writes it; the page reloads it every 2 s
   grading-feedback.json     the page writes it; the agent reads it
 ```
@@ -63,7 +63,7 @@ step opens it. Neither waits for the other.
 
    Answers of low confidence are outlined in red. A group's name is shown the same way everywhere, as a tag. Wherever there is more to scroll, a blue glow along that edge says so. Approve answers, or comment on an answer, an annotation, a
    transcription, a group, a question or the whole grading. *⌖ Pin* puts a comment at a place on
-   the scan. A comment can suggest a grade or a group. *Export grading* (top bar) gives
+   the scan. A comment can suggest a grade or a group. *Download grading* (top bar) gives
    `offline-grading.json` (all of it, or only the approved answers) for the userscript's *Upload
    external grading* tool.
 

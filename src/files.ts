@@ -59,7 +59,8 @@ export function watchGradingScript(onData: (data: unknown, text: string) => void
     let fromFolder = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const take = (received: unknown) => {
-        const text = JSON.stringify(received);
+        // Compared without the PDF it may carry (megabytes, the same from one revision to the next): its size and ends stand for it.
+        const text = JSON.stringify(received, (key, value) => (key === "data" && typeof value === "string" && value.length > 4096 ? `${value.length}:${value.slice(0, 64)}:${value.slice(-64)}` : value));
         if (text !== last) {
             last = text;
             onData(received, text);

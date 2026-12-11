@@ -219,7 +219,8 @@ export interface AiGrading {
     grader?: string;
     /** What this revision changed. */
     summary?: string;
-    pdf: { file: string; pages?: number };
+    /** The blinded PDF: its file name, its pages, and (`data`, base64) the PDF itself, so the page needs no other file. */
+    pdf: { file: string; pages?: number; data?: string };
     assignment?: { course_id?: number; assignment_id?: number; title?: string };
     questions: ReviewQuestion[];
     grading: OfflineFile;
