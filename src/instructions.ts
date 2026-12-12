@@ -275,7 +275,10 @@ window.${GRADING_CALLBACK}(${JSON.stringify(example, null, 2)});
 - \`pdf\`: the blinded PDF's file name (in the review folder), its number of pages, and \`data\`: the
   PDF itself, in base64, so the page has the scans with no other file to find (opened from where it
   is published, or from ${GRADING_SCRIPT} alone). In Python: \`base64.b64encode(open(pdf, "rb").read()).decode()\`.
-  The page reads the scans from it once, not on every reload.
+  Once the page has the PDF, it keeps it, and its feedback says so (\`pdf_kept\`: the file name and
+  its size in bytes). When the newest ${FEEDBACK_FILE}'s \`pdf_kept\` is your PDF (the same name and
+  size), leave \`data\` out: the page then reads megabytes less each time you write ${GRADING_SCRIPT}.
+  When it isn't (no feedback yet, or the reviewer opened the page in another browser), put it in.
 - \`assignment\`: as in *-grading.json.
 - \`questions\`: each question you grade (only questions without parts: "5.1", not "5"):
   - \`mode\`: the grading style the marking follows (\`"groups"\`, \`"groups+comments"\` or
@@ -470,7 +473,7 @@ from there):
 | \`GET agent/hello\` | \`200\`, \`{"agent": "<your name>", "version": 1, "wait": true}\` (\`wait\` only if you answer \`agent/wait\`) | Yes: without it, the page doesn't know you are there. |
 | \`POST agent/feedback\` | Save the body as ${FEEDBACK_FILE} (all of it, replacing the file) and answer \`200\`; \`400\` if it isn't JSON. It comes as \`application/json\`, or as \`text/plain\` when the page sends it as it closes. | Yes |
 | \`GET ${GRADING_SCRIPT}\` | The file, with \`Cache-Control: no-store\` (the page reads it again whenever it changes). | Yes |
-| \`GET <the PDF>\` (\`pdf.file\`) | The file. | Unless the PDF is in ${GRADING_SCRIPT} (\`pdf.data\`). |
+| \`GET <the PDF>\` (\`pdf.file\`) | The file. | Unless the PDF is in ${GRADING_SCRIPT} (\`pdf.data\`); when you leave it out, for a browser that hasn't kept it. |
 | \`GET review.html\` | The file. | Only for the page served from your server. |
 | \`GET agent/wait?since=<stamp>\` | \`{"stamp": "<stamp>"}\`, any text that changes when ${GRADING_SCRIPT} does (its modification time and size), as soon as it is other than \`since\` (at once when there is none), or after about 25 seconds with it unchanged. | No: without it, the page reads ${GRADING_SCRIPT} every 2 seconds (megabytes, with the PDF in it). |
 | \`OPTIONS\` (any path) | \`204\`, with \`Access-Control-Allow-Methods: GET, POST\` and \`Access-Control-Allow-Headers: Content-Type\`. | For the published page: the browser asks this before it sends the feedback. |
@@ -576,6 +579,22 @@ print("Give the reviewer:", (URL.split("?")[0] + "?agent=" if URL else "") + f"h
 server.serve_forever()
 \`\`\`
 
+To run it:
+
+1. Save it as \`review-server.py\` in the review folder (beside ${GRADING_SCRIPT} and the PDF): it
+   serves the folder it is started in.
+2. Start it there **in the background** (it runs until stopped, so run in the foreground it would
+   block you), its output going to a log:
+   \`nohup python3 review-server.py 8765 127.0.0.1 ${pageUrl} > review-server.log 2>&1 &\`
+   — or your own way of running a command in the background. Leave out the page address if the
+   reviewer opens review.html from your server; put \`0.0.0.0\` for \`127.0.0.1\` in a container.
+3. Check it answers: \`curl http://localhost:8765/agent/hello\` gives \`{"agent": …}\`. If not, read the
+   log: "Address already in use" means another program has the port; start it on another.
+4. Give the reviewer the address from the log's first line ("Give the reviewer: …").
+5. Leave it running while the reviewer works: the log gets a line, "feedback received", each time
+   they send feedback (see *Watching for feedback*). You may stop and restart it (to change it, say):
+   the page finds it again. Stop it when the review is done.
+
 Feedback also comes, unasked, when the reviewer reloads or closes the page with some not sent:
 treat it as any other. Without a server, the page still works: opened from disk beside
 ${GRADING_SCRIPT}, or from where it is published with the review's folder opened in it (Chrome, Edge:
@@ -587,7 +606,8 @@ downloaded). Then the feedback comes as a file.
 
 If the person asks you to keep going until the review is done, wait for ${FEEDBACK_FILE} to change
 (its \`saved\` time, or the file's modification time; in Firefox, a new \`grading-feedback (N).json\`)
-— check every 30 seconds or so, or use \`inotifywait\` — then act on what needs you, write
+— check every 30 seconds or so, or use \`inotifywait\`, or with your server, wait for a new
+"feedback received" in its log — then act on what needs you, write
 ${GRADING_SCRIPT}, and wait again. Stop when nothing is open and the person says the review is
 done.
 

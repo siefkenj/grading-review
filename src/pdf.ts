@@ -202,17 +202,20 @@ export async function idbSet(key: string, value: unknown): Promise<void> {
 
 /** The PDF named `name` kept from an earlier visit (as a Blob), if any. */
 export const keptPdf = (name: string) => idbGet<Blob>(`pdf:${name}`).catch(() => undefined);
-/** Keep the PDF named `name` for later visits (only the last one opened is kept). */
-export async function keepPdf(name: string, bytes: ArrayBuffer) {
+/** Keep the PDF named `name` for later visits (only the last one opened is kept); whether it is kept. */
+export async function keepPdf(name: string, bytes: ArrayBuffer): Promise<boolean> {
     try {
+        if ((await keptPdf(name))?.size === bytes.byteLength) return true;
         const previous = await idbGet<string>("pdf-name");
         if (previous && previous !== name) {
             await idbSet(`pdf:${previous}`, undefined);
         }
         await idbSet(`pdf:${name}`, new Blob([bytes], { type: "application/pdf" }));
         await idbSet("pdf-name", name);
+        return true;
     } catch {
         // Not kept: it is asked for again next time.
+        return false;
     }
 }
 

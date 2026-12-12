@@ -124,6 +124,8 @@ export function App() {
     const [pdf, setPdf] = React.useState<OpenPdf | null>(null);
     const [template, setTemplate] = React.useState<Template | null>(null);
     const [pdfError, setPdfError] = React.useState<string | null>(null);
+    /** The PDF kept in the browser, for the feedback to say so (the agent may then leave it out of ai-grading.js). */
+    const [pdfKept, setPdfKept] = React.useState<{ file: string; bytes: number } | null>(null);
     // Where the reviewer is, kept in the address (#/q/2/marking/5817160), so a reload comes back to it.
     const start = React.useMemo(readLocation, []);
     const [question, setQuestion] = React.useState<string | null>(start.question);
@@ -264,21 +266,22 @@ export function App() {
             if (typeof embedded === "string" && embedded.length) {
                 const response = await fetch(`data:application/pdf;base64,${embedded}`).catch(() => null);
                 if (response?.ok) {
-                    await loadPdf(name, await response.arrayBuffer(), false);
+                    await loadPdf(name, await response.arrayBuffer(), true);
                     return;
                 }
+            }
+            // Kept from before (the agent leaves it out of ai-grading.js once the feedback says the page has it).
+            const kept = await keptPdf(name);
+            if (kept) {
+                await loadPdf(name, await kept.arrayBuffer(), "kept");
+                return;
             }
             if (agentBase() || location.protocol.startsWith("http")) {
                 const response = await fetch(`${agentBase()}${encodeURIComponent(name)}`).catch(() => null);
                 if (response?.ok) {
-                    await loadPdf(name, await response.arrayBuffer(), false);
+                    await loadPdf(name, await response.arrayBuffer(), true);
                     return;
                 }
-            }
-            const kept = await keptPdf(name);
-            if (kept) {
-                await loadPdf(name, await kept.arrayBuffer(), false);
-                return;
             }
             if (folder?.permission === "granted") {
                 const file = await readFolderFile(folder.folder, name);
@@ -288,7 +291,8 @@ export function App() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [model?.data.pdf.file, !!model?.data.pdf.data, folder]);
     const latestPdf = React.useRef<OpenPdf | null>(null);
-    async function loadPdf(name: string, bytes: ArrayBuffer, keep: boolean) {
+    /** `keep`: keep it in the browser for later visits (`"kept"`: it is already). */
+    async function loadPdf(name: string, bytes: ArrayBuffer, keep: boolean | "kept") {
         try {
             const opened = await openPdf(name, bytes);
             const expected = model?.data.pdf.pages;
@@ -310,7 +314,8 @@ export function App() {
                 });
             };
             templateOf(opened).then(replace, () => replace(null));
-            if (keep) await keepPdf(name, bytes);
+            const size = bytes.byteLength;
+            if (keep === "kept" || (keep && (await keepPdf(name, bytes)))) setPdfKept({ file: name, bytes: size });
         } catch (e) {
             setPdfError(`Could not open the PDF: ${e instanceof Error ? e.message : String(e)}`);
         }
@@ -336,10 +341,11 @@ export function App() {
             reviewer: localStorage.getItem("grading-review:reviewer") || undefined,
             seen_revision: Math.max(feedback.seen_revision, model.data.revision),
             problems: allProblems(model),
+            ...(pdfKept && pdfKept.file === model.data.pdf.file ? { pdf_kept: pdfKept } : {}),
             saved: "",
         };
         return JSON.stringify(file, null, 2);
-    }, [feedback, model]);
+    }, [feedback, model, pdfKept]);
     // Changes the agent hasn't had: the reviewer's own (approvals, rubrics, reviewed, comments) since the last send, or (before any) any at all.
     const mineText = JSON.stringify([feedback.approvals, feedback.rubrics, feedback.reviewed, feedback.feedback]);
     const hasFeedback = feedback.approvals.length + feedback.feedback.length + feedback.rubrics.length + feedback.reviewed.length > 0;
