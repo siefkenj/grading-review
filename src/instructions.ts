@@ -332,6 +332,9 @@ So it must be what the student wrote, not what they meant.
   \`[left, top, right, bottom]\` around its ink, in fractions of the answer's region (as
   annotations), to 2 decimals; \`region\` if the answer has several. **Rough is enough**: judge
   it by eye as you read the answer; don't crop, zoom or measure for it. None for a blank answer.
+  No \`box\` for a piece that only says what was marked on the printed page (an option circled
+  or ticked: \`Chosen: positive\`): the scan shows it, and the reading drawn over it would hide the
+  options. An answer with no box at all has its reading shown beside the scan.
 
 The page typesets with Temml (LaTeX to MathML): use standard LaTeX math (\`\\frac\`, \`\\sqrt\`,
 \`\\begin{aligned}\`, \`\\begin{cases}\`, \`\\mathbb\`, \`\\text\`); no macros of your own. Math the page
@@ -461,20 +464,49 @@ served from elsewhere has a box for it.
 
 The page looks for your server by \`GET agent/hello\` (next to review.html, or at the \`agent\` address); if it answers \`{"agent": "<your name>"}\`, the
 page sends ${FEEDBACK_FILE}'s contents by \`POST agent/feedback\` (a JSON body, or plain text as the page closes; answer \`200\`). Serve
-everything else as files, and don't let browsers cache \`${GRADING_SCRIPT}\`. This server, run in
-the review folder (\`python3 review-server.py\`), does it, and prints a line when feedback arrives,
-so you can watch its output:
+everything else as files, and don't let browsers cache \`${GRADING_SCRIPT}\`. If the hello also says
+\`"wait": true\`, the page asks \`GET agent/wait?since=<stamp>\` instead of reading ${GRADING_SCRIPT} every
+2 seconds: answer \`{"stamp": "<stamp>"}\` (any text that changes when ${GRADING_SCRIPT} does, such as
+its modification time and size) as soon as it is other than \`since\` (at once when there is none), or
+after about 25 seconds with it unchanged. The page then reads ${GRADING_SCRIPT} only when it changed.
+
+For the published page, which is another site than yours, the browser also needs your permission
+(CORS): answer each request that comes with its \`Origin\` (\`${new URL(pageUrl).origin}\`) with
+\`Access-Control-Allow-Origin: <that origin>\` and \`Access-Control-Allow-Private-Network: true\`, and
+answer \`OPTIONS\` (the browser asks before it sends the feedback) with \`204\`,
+\`Access-Control-Allow-Methods: GET, POST\` and \`Access-Control-Allow-Headers: Content-Type\`. Name
+only that origin, not \`*\`: any other site could then read the students' work. And refuse (\`403\`)
+feedback whose \`Origin\` is any other site than that one or your server itself: a browser sends a
+plain-text POST to anywhere it is told to, so any site the reviewer visits could overwrite their
+feedback. Without these,
+${GRADING_SCRIPT} still loads (a script needs no permission), so the review shows — but the page can't
+find you, read the PDF, or send the feedback (*Send to agent* falls back to a download).
+
+In a container (a dev container, say), the reviewer's browser is outside it: start the server on
+\`0.0.0.0\` (the second argument), and make sure its port is forwarded to their machine (in VS Code:
+the *Ports* panel, *Forward a Port*). If the page waits for you though your server is running, it is
+most often that.
+
+This server, run in the review folder (\`python3 review-server.py\`), does all of it, and prints a
+line when feedback arrives, so you can watch its output:
 
 \`\`\`python
 # review-server.py: serves this folder for the grading review page, and takes its feedback.
 # python3 review-server.py [port] [host] [page address]: the page address (e.g. ${pageUrl}) lets the
 # page published there read this folder and send feedback; a page served from here needs none.
-import http.server, json, os, sys, urllib.parse
+import http.server, json, os, sys, time, urllib.parse
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
 HOST = sys.argv[2] if len(sys.argv) > 2 else "127.0.0.1"  # "0.0.0.0" in a container
 URL = sys.argv[3] if len(sys.argv) > 3 else None
 PAGE = "{0.scheme}://{0.netloc}".format(urllib.parse.urlsplit(URL)) if URL else None  # its origin
+
+def stamp():  # changes when ${GRADING_SCRIPT} does
+    try:
+        st = os.stat("${GRADING_SCRIPT}")
+        return f"{st.st_mtime_ns}:{st.st_size}"
+    except FileNotFoundError:
+        return "missing"
 
 class Handler(http.server.SimpleHTTPRequestHandler):
     def end_headers(self):
@@ -492,13 +524,23 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
 
     def do_GET(self):
-        if self.path.split("?")[0] == "/agent/hello":
-            return self.reply({"agent": "the grading agent", "version": 1})
+        path, _, query = self.path.partition("?")
+        if path == "/agent/hello":
+            return self.reply({"agent": "the grading agent", "version": 1, "wait": True})
+        if path == "/agent/wait":  # answer once ${GRADING_SCRIPT} changes (or after 25 s): the page reads it only then
+            since = urllib.parse.parse_qs(query).get("since", [None])[0]
+            until = time.time() + 25
+            while stamp() == since and time.time() < until:
+                time.sleep(0.25)
+            return self.reply({"stamp": stamp()})
         super().do_GET()
 
     def do_POST(self):
         if self.path.split("?")[0] != "/agent/feedback":
             return self.send_error(404)
+        origin = self.headers.get("Origin")  # browsers always send it: only the page may send feedback
+        if origin and origin not in (PAGE, "http://" + self.headers.get("Host", "")):
+            return self.send_error(403)
         body = self.rfile.read(int(self.headers["Content-Length"]))
         json.loads(body)  # refuse what isn't JSON
         with open("${FEEDBACK_FILE}.tmp", "wb") as f:

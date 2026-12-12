@@ -16,6 +16,8 @@ import { aiInstructions } from "./src/instructions";
  * The page is src/review.html (src is Vite's root). `npm test` runs the tests in tests/ (Vitest reads
  * its settings, `test`, from here too).
  */
+/** Where the page is published (GitHub Pages): it may use the dev server as the agent's server. */
+const PUBLISHED_ORIGIN = "https://siefkenj.github.io";
 const here = (...parts: string[]) => path.join(path.dirname(fileURLToPath(import.meta.url)), ...parts);
 
 export default defineConfig(({ mode }) => ({
@@ -81,6 +83,7 @@ function singleFile(): Plugin {
  */
 function reviewFolder(dir: string | null): Plugin {
     const root = dir === null ? null : path.resolve(dir);
+    const pageOrigins = (process.env.PAGE_ORIGIN || PUBLISHED_ORIGIN).split(",").map((o) => o.trim().replace(/\/$/, ""));
     return {
         name: "review-folder",
         apply: "serve",
@@ -88,6 +91,18 @@ function reviewFolder(dir: string | null): Plugin {
             server.config.logger.info(root ? `  Review folder: ${root}` : "  No review folder: set REVIEW_DIR to one (REVIEW_DIR=path/to/folder npm run dev).");
             server.middlewares.use((req, res, next) => {
                 const url = new URL(req.url ?? "/", "http://localhost");
+                // The page where it is published (PAGE_ORIGIN, comma-separated; else GitHub Pages') may read
+                // the folder and send feedback, as from review-server.py; no other site.
+                const origin = req.headers.origin;
+                if (origin && pageOrigins.includes(origin)) {
+                    res.setHeader("Access-Control-Allow-Origin", origin);
+                    res.setHeader("Access-Control-Allow-Private-Network", "true");
+                    res.setHeader("Vary", "Origin");
+                    if (req.method === "OPTIONS") {
+                        res.writeHead(204, { "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Content-Type" }).end();
+                        return;
+                    }
+                }
                 if (url.pathname === "/") {
                     res.writeHead(302, { Location: "/review.html" }).end();
                     return;
@@ -98,10 +113,36 @@ function reviewFolder(dir: string | null): Plugin {
                 }
                 // The agent's server protocol (see the AI instructions): the page sends its feedback here.
                 if (url.pathname === "/agent/hello") {
-                    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }).end(JSON.stringify({ agent: "the dev server", version: 1 }));
+                    res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }).end(JSON.stringify({ agent: "the dev server", version: 1, wait: true }));
+                    return;
+                }
+                // Answers once ai-grading.js's stamp is other than ?since= (at once without it), or after 25 s with it the same.
+                if (url.pathname === "/agent/wait") {
+                    const since = url.searchParams.get("since");
+                    const stampOf = () => {
+                        try {
+                            const st = fs.statSync(path.join(root, "ai-grading.js"));
+                            return `${st.mtimeMs}:${st.size}`;
+                        } catch {
+                            return "missing";
+                        }
+                    };
+                    const until = Date.now() + 25_000;
+                    const check = () => {
+                        if (res.writableEnded || req.destroyed) return;
+                        const stamp = stampOf();
+                        if (stamp !== since || Date.now() > until) res.writeHead(200, { "Content-Type": "application/json", "Cache-Control": "no-store" }).end(JSON.stringify({ stamp }));
+                        else setTimeout(check, 250);
+                    };
+                    check();
                     return;
                 }
                 if (url.pathname === "/agent/feedback" && req.method === "POST") {
+                    // Browsers always send Origin on a POST: feedback only from the page, here or published.
+                    if (origin && !pageOrigins.includes(origin) && origin !== `http://${req.headers.host}`) {
+                        res.writeHead(403, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "not from the page" }));
+                        return;
+                    }
                     const chunks: Buffer[] = [];
                     req.on("data", (c: Buffer) => chunks.push(c));
                     req.on("end", () => {

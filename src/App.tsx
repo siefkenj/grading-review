@@ -32,6 +32,8 @@ import {
     download,
     findAgentServer,
     keptFolder,
+    keptUnsent,
+    keepUnsent,
     LAST_FOLDER,
     pageFolder,
     parseGradingScript,
@@ -138,9 +140,20 @@ export function App() {
     const [dialog, setDialog] = React.useState<null | "instructions" | "export" | "rubric" | "help" | "send">(null);
     /** The agent's server, if the page is served by one: feedback goes straight to it. */
     const [agent, setAgent] = React.useState<AgentServer | null>(null);
+    const agentRef = React.useRef(agent);
+    agentRef.current = agent;
+    // Looked for when the page opens; and, while not found, every few seconds when the address names it (?agent=…): it may start later, or be restarting.
     React.useEffect(() => {
-        findAgentServer().then(setAgent);
-    }, []);
+        if (agent) return;
+        let stopped = false;
+        const look = () => findAgentServer().then((a) => !stopped && a && setAgent(a));
+        void look();
+        const timer = agentBase() ? setInterval(look, 5000) : undefined;
+        return () => {
+            stopped = true;
+            clearInterval(timer);
+        };
+    }, [agent]);
     /** How the feedback was last sent, for a moment after. */
     const [sent, setSent] = React.useState<string | null>(null);
     const [page, setPage] = React.useState<{
@@ -172,7 +185,12 @@ export function App() {
     folderRef.current = folder;
     const watcher = React.useRef<ReturnType<typeof watchGradingScript> | null>(null);
     React.useEffect(() => {
-        const w = watchGradingScript(receive, setLoad, () => (folderRef.current?.permission === "granted" ? folderRef.current.folder : null));
+        const w = watchGradingScript(
+            receive,
+            setLoad,
+            () => (folderRef.current?.permission === "granted" ? folderRef.current.folder : null),
+            () => !!agentRef.current?.waits,
+        );
         watcher.current = w;
         return w.stop;
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -202,9 +220,23 @@ export function App() {
         }
     };
 
-    // A reload starts afresh: no feedback is kept from before it (only the connected folder is).
     React.useEffect(() => {
         if (review) keptFolder(review).then((k) => k && setFolder(k));
+    }, [review]);
+    // Feedback not yet sent when the page was last left (a reload, say): back, still to send.
+    const unsentFor = React.useRef<string | null>(null);
+    React.useEffect(() => {
+        if (!review || unsentFor.current === review) return;
+        unsentFor.current = review;
+        const text = keptUnsent(review);
+        if (!text) return;
+        try {
+            const kept = parseFeedback(text);
+            undoable.replace(() => kept);
+        } catch {
+            keepUnsent(review, null);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [review]);
 
     // "Changed by the AI": against the grading as it was when the page was loaded (or changes were last marked seen).
@@ -312,6 +344,10 @@ export function App() {
     const mineText = JSON.stringify([feedback.approvals, feedback.rubrics, feedback.reviewed, feedback.feedback]);
     const hasFeedback = feedback.approvals.length + feedback.feedback.length + feedback.rubrics.length + feedback.reviewed.length > 0;
     const unsaved = feedbackText !== null && (savedText === null ? hasFeedback : mineText !== savedText);
+    // Kept in the browser while unsent; let go once sent (or saved as a file).
+    React.useEffect(() => {
+        if (review && unsentFor.current === review) keepUnsent(review, unsaved ? JSON.stringify(feedback) : null);
+    }, [review, unsaved, feedback]);
     const stamped = () => {
         const data = JSON.parse(feedbackText!);
         data.saved = now();
@@ -333,11 +369,15 @@ export function App() {
      */
     const send = async (into: Folder | null = folder?.permission === "granted" ? folder.folder : null) => {
         if (!feedbackText) return;
-        if (agent) {
+        // Looked for again if not found when the page opened (the server started later, or was restarting).
+        const server = agent ?? (await findAgentServer());
+        if (server && !agent) setAgent(server);
+        if (server) {
             try {
-                await sendToAgentServer(stamped());
+                // Once more after a moment, if the server was restarting.
+                await sendToAgentServer(stamped()).catch(() => new Promise((r) => setTimeout(r, 1000)).then(() => sendToAgentServer(stamped())));
                 markSent();
-                flashSent(`✓ Sent to ${agent.name}`);
+                flashSent(`✓ Sent to ${server.name}`);
                 setNotice(null);
                 return;
             } catch (e) {
@@ -369,7 +409,7 @@ export function App() {
         if (armed && unsaved) send();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [mineText]);
-    // Leaving the page (a reload starts afresh): feedback the agent hasn't had goes to its server, if it has one, so nothing is lost.
+    // Leaving the page: feedback the agent hasn't had goes to its server, if it has one (it is also kept for when the page is opened again).
     const leaving = React.useRef({ unsaved, agent, stamped });
     leaving.current = { unsaved, agent, stamped };
     React.useEffect(() => {
@@ -1241,7 +1281,11 @@ function LoadBadge({ load }: { load: LoadState }) {
     }, []);
     if (load.kind === "loaded") {
         const ago = Math.round((Date.now() - load.at) / 1000);
-        return <span className={`live${ago > 15 ? " stale" : ""}`} title={`${GRADING_SCRIPT} is read every 2 seconds; last read ${ago}s ago`} />;
+        return load.waits ? (
+            <span className={`live${ago > 40 ? " stale" : ""}`} title={`${GRADING_SCRIPT} is read as soon as the agent changes it; unchanged ${ago}s ago`} />
+        ) : (
+            <span className={`live${ago > 15 ? " stale" : ""}`} title={`${GRADING_SCRIPT} is read every 2 seconds; last read ${ago}s ago`} />
+        );
     }
     return <span className="live off" title={`${GRADING_SCRIPT} can't be read now`} />;
 }
@@ -1278,6 +1322,7 @@ function Waiting({
         `Run review-server.py in that folder: its code is in the page's AI instructions, section "Talking to the page directly" (the <script type="text/markdown" id="ai-instructions"> element at the top of ${page}).`,
         `Start it as: python3 review-server.py 8765 127.0.0.1 ${page}`,
         `(any free port in place of 8765), and give me the link it prints.`,
+        `If you run in a container (a dev container, say), start it on 0.0.0.0 in place of 127.0.0.1, and tell me to forward its port.`,
     ].join("\n");
     const downloadPage = async () => {
         const response = await fetch(location.pathname, { cache: "no-store" });

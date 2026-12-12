@@ -152,7 +152,9 @@ The dev server serves the page over HTTP rather than from disk, with the review 
 `ai-grading.js` is polled just as it is from disk. Served over HTTP, the page fetches the PDF from
 beside it instead of asking for it (from any web server, not only the dev server). Feedback is
 sent straight to the dev server, which writes `grading-feedback.json` into the review folder (it
-acts as the agent's server).
+acts as the agent's server). It does so for the published page too
+(`…/review.html?agent=http://localhost:5173`): it lets GitHub Pages' origin, or those in
+`PAGE_ORIGIN` (comma-separated), read the folder and send feedback, as `review-server.py` does.
 
 `src/grading/` holds what the page shares with the tools that make the blinded PDF and upload its
 grading (in canvas-quiz-stats), copied from them, with each file's header saying from where:

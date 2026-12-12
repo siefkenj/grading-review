@@ -45,19 +45,36 @@ export function parseGradingScript(text: string): unknown {
     return JSON.parse(text.slice(start + 1, end));
 }
 
-export type LoadState = { kind: "waiting" } | { kind: "missing" } | { kind: "broken"; message: string } | { kind: "loaded"; at: number };
+/** `loaded`: when it was last read, or (`waits`: the agent's server says when it changes) last known to be the same. */
+export type LoadState = { kind: "waiting" } | { kind: "missing" } | { kind: "broken"; message: string } | { kind: "loaded"; at: number; waits?: boolean };
 
 /**
  * Load ai-grading.js now and every `interval` ms (while the page is visible): beside the page, or from
  * the agent's server (`agentBase`); if it isn't there and the review's folder has been given
  * (`folder()`), from the folder from then on. `onData` is called with its data when that changes;
  * `onState` with whether it could be loaded. Returns a function that stops, and one that loads it now.
+ * When the server can't be reached (restarting, say), it is tried again every `interval` ms until it can.
  */
-export function watchGradingScript(onData: (data: unknown, text: string) => void, onState: (s: LoadState) => void, folder: () => Folder | null = () => null, interval = 2000) {
+export function watchGradingScript(
+    onData: (data: unknown, text: string) => void,
+    onState: (s: LoadState) => void,
+    folder: () => Folder | null = () => null,
+    /** Whether the agent's server can say when ai-grading.js changes (`agent/wait`): read again only then, not every `interval`. */
+    waits: () => boolean = () => false,
+    interval = 2000,
+) {
     let last: string | null = null;
     let stopped = false;
     let fromFolder = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    /** ai-grading.js's stamp as the agent's server last gave it. */
+    let stamp: string | null = null;
+    const waiting = new AbortController();
+    let loaded = false;
+    const setState = (s: LoadState) => {
+        loaded = s.kind === "loaded";
+        onState(s);
+    };
     const take = (received: unknown) => {
         // Compared without the PDF it may carry (megabytes, the same from one revision to the next): its size and ends stand for it.
         const text = JSON.stringify(received, (key, value) => (key === "data" && typeof value === "string" && value.length > 4096 ? `${value.length}:${value.slice(0, 64)}:${value.slice(-64)}` : value));
@@ -65,18 +82,18 @@ export function watchGradingScript(onData: (data: unknown, text: string) => void
             last = text;
             onData(received, text);
         }
-        onState({ kind: "loaded", at: Date.now() });
+        setState({ kind: "loaded", at: Date.now(), waits: waits() && !fromFolder });
     };
     const loadFromFolder = async (f: Folder) => {
         const file = await readFolderFile(f, GRADING_SCRIPT);
         if (!file) {
-            onState({ kind: "missing" });
+            setState({ kind: "missing" });
             return;
         }
         try {
             take(parseGradingScript(await file.text()));
         } catch (e) {
-            onState({ kind: "broken", message: e instanceof Error ? e.message : String(e) });
+            setState({ kind: "broken", message: e instanceof Error ? e.message : String(e) });
         }
     };
     const load = async (): Promise<void> => {
@@ -113,14 +130,14 @@ export function watchGradingScript(onData: (data: unknown, text: string) => void
                     take(received);
                 } else {
                     // Loaded but didn't call back: a syntax error, say.
-                    onState({ kind: "broken", message: error ?? `${GRADING_SCRIPT} didn't call ${GRADING_CALLBACK}(...).` });
+                    setState({ kind: "broken", message: error ?? `${GRADING_SCRIPT} didn't call ${GRADING_CALLBACK}(...).` });
                 }
                 resolve(true);
             };
             script.onerror = () => {
                 script.remove();
                 window.removeEventListener("error", onError);
-                onState({ kind: "missing" });
+                setState({ kind: "missing" });
                 resolve(false);
             };
             document.head.append(script);
@@ -128,6 +145,19 @@ export function watchGradingScript(onData: (data: unknown, text: string) => void
     const tick = async () => {
         if (stopped) return;
         if (document.visibilityState === "visible") {
+            if (waits() && !fromFolder) {
+                // The server answers once ai-grading.js is other than `stamp` (at once the first time), or after a while with it the same.
+                const now = await waitForChange(stamp, waiting.signal);
+                if (stopped) return;
+                if (now !== null) {
+                    if (now !== stamp) await load();
+                    else if (loaded) setState({ kind: "loaded", at: Date.now(), waits: true });
+                    stamp = now;
+                    timer = setTimeout(tick, 0);
+                    return;
+                }
+                stamp = null;
+            }
             await load();
         }
         timer = setTimeout(tick, interval);
@@ -137,6 +167,7 @@ export function watchGradingScript(onData: (data: unknown, text: string) => void
         stop: () => {
             stopped = true;
             clearTimeout(timer);
+            waiting.abort();
         },
         now: load,
     };
@@ -240,6 +271,20 @@ export const writeFeedback = (folder: Folder, text: string) => writeFolderFile(f
  */
 export interface AgentServer {
     name: string;
+    /** It answers `agent/wait`. */
+    waits: boolean;
+}
+
+/** ai-grading.js's stamp, once it is other than `since` (or after the server's wait, the same); `null` if the server can't say. */
+async function waitForChange(since: string | null, signal: AbortSignal): Promise<string | null> {
+    try {
+        const response = await fetch(`${agentBase()}agent/wait${since === null ? "" : `?since=${encodeURIComponent(since)}`}`, { cache: "no-store", signal });
+        if (!response.ok) return null;
+        const data = await response.json();
+        return data && typeof data.stamp === "string" ? data.stamp : null;
+    } catch {
+        return null;
+    }
 }
 
 export async function findAgentServer(): Promise<AgentServer | null> {
@@ -248,7 +293,25 @@ export async function findAgentServer(): Promise<AgentServer | null> {
         const response = await fetch(`${agentBase()}agent/hello`, { cache: "no-store" });
         if (!response.ok) return null;
         const data = await response.json();
-        return data && typeof data === "object" && typeof data.agent === "string" ? { name: data.agent } : null;
+        return data && typeof data === "object" && typeof data.agent === "string" ? { name: data.agent, waits: data.wait === true } : null;
+    } catch {
+        return null;
+    }
+}
+
+/** Feedback not yet sent, kept in the browser for review `review` until it is sent, so a reload doesn't lose it. */
+const unsentKey = (review: string) => `grading-review:unsent:${review}`;
+export function keepUnsent(review: string, text: string | null) {
+    try {
+        if (text === null) localStorage.removeItem(unsentKey(review));
+        else localStorage.setItem(unsentKey(review), text);
+    } catch {
+        // Storage full or refused: the feedback is kept only as long as the page is open.
+    }
+}
+export function keptUnsent(review: string): string | null {
+    try {
+        return localStorage.getItem(unsentKey(review));
     } catch {
         return null;
     }

@@ -59,7 +59,7 @@ export async function openPdf(name: string, bytes: ArrayBuffer, ownWorker = fals
     const own = port ? new pdfjs.PDFWorker({ port: port as unknown as null }) : undefined;
     try {
         // pdf.js takes the bytes to its worker: give it a copy, so the caller's stay whole.
-        const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes.slice(0)), ...(own ? { worker: own } : {}) }).promise;
+        const doc = await pdfjs.getDocument({ data: new Uint8Array(bytes.slice(0)), verbosity: pdfjs.VerbosityLevel.ERRORS, ...(own ? { worker: own } : {}) }).promise;
         const first = (await doc.getPage(1)).getViewport({ scale: 1 });
         return { id: ++opened, name, doc, pages: doc.numPages, pageSize: { width: first.width, height: first.height }, ...(port && url ? { own: { worker: port, url } } : {}) };
     } catch (e) {
