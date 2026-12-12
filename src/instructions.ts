@@ -462,33 +462,44 @@ The port is yours to choose (8765, or any free one): the page can't look for you
 give the reviewer says where you are, port included. If you can only tell them the port, the page
 served from elsewhere has a box for it.
 
-The page looks for your server by \`GET agent/hello\` (next to review.html, or at the \`agent\` address); if it answers \`{"agent": "<your name>"}\`, the
-page sends ${FEEDBACK_FILE}'s contents by \`POST agent/feedback\` (a JSON body, or plain text as the page closes; answer \`200\`). Serve
-everything else as files, and don't let browsers cache \`${GRADING_SCRIPT}\`. If the hello also says
-\`"wait": true\`, the page asks \`GET agent/wait?since=<stamp>\` instead of reading ${GRADING_SCRIPT} every
-2 seconds: answer \`{"stamp": "<stamp>"}\` (any text that changes when ${GRADING_SCRIPT} does, such as
-its modification time and size) as soon as it is other than \`since\` (at once when there is none), or
-after about 25 seconds with it unchanged. The page then reads ${GRADING_SCRIPT} only when it changed.
+What the page asks of your server, at the \`agent\` address (or beside review.html, when it is served
+from there):
+
+| Request | Your answer | Needed |
+|---|---|---|
+| \`GET agent/hello\` | \`200\`, \`{"agent": "<your name>", "version": 1, "wait": true}\` (\`wait\` only if you answer \`agent/wait\`) | Yes: without it, the page doesn't know you are there. |
+| \`POST agent/feedback\` | Save the body as ${FEEDBACK_FILE} (all of it, replacing the file) and answer \`200\`; \`400\` if it isn't JSON. It comes as \`application/json\`, or as \`text/plain\` when the page sends it as it closes. | Yes |
+| \`GET ${GRADING_SCRIPT}\` | The file, with \`Cache-Control: no-store\` (the page reads it again whenever it changes). | Yes |
+| \`GET <the PDF>\` (\`pdf.file\`) | The file. | Unless the PDF is in ${GRADING_SCRIPT} (\`pdf.data\`). |
+| \`GET review.html\` | The file. | Only for the page served from your server. |
+| \`GET agent/wait?since=<stamp>\` | \`{"stamp": "<stamp>"}\`, any text that changes when ${GRADING_SCRIPT} does (its modification time and size), as soon as it is other than \`since\` (at once when there is none), or after about 25 seconds with it unchanged. | No: without it, the page reads ${GRADING_SCRIPT} every 2 seconds (megabytes, with the PDF in it). |
+| \`OPTIONS\` (any path) | \`204\`, with \`Access-Control-Allow-Methods: GET, POST\` and \`Access-Control-Allow-Headers: Content-Type\`. | For the published page: the browser asks this before it sends the feedback. |
 
 For the published page, which is another site than yours, the browser also needs your permission
-(CORS): answer each request that comes with its \`Origin\` (\`${new URL(pageUrl).origin}\`) with
-\`Access-Control-Allow-Origin: <that origin>\` and \`Access-Control-Allow-Private-Network: true\`, and
-answer \`OPTIONS\` (the browser asks before it sends the feedback) with \`204\`,
-\`Access-Control-Allow-Methods: GET, POST\` and \`Access-Control-Allow-Headers: Content-Type\`. Name
-only that origin, not \`*\`: any other site could then read the students' work. And refuse (\`403\`)
-feedback whose \`Origin\` is any other site than that one or your server itself: a browser sends a
-plain-text POST to anywhere it is told to, so any site the reviewer visits could overwrite their
-feedback. Without these,
-${GRADING_SCRIPT} still loads (a script needs no permission), so the review shows — but the page can't
-find you, read the PDF, or send the feedback (*Send to agent* falls back to a download).
+(CORS). To every request that comes with that page's \`Origin\` (\`${new URL(pageUrl).origin}\`), add
+\`Access-Control-Allow-Origin: ${new URL(pageUrl).origin}\`, \`Access-Control-Allow-Private-Network: true\` and
+\`Vary: Origin\`. Name only that origin, not \`*\`, or any other site could read the students' work.
+Without these headers, ${GRADING_SCRIPT} still loads (a script needs no permission), so the review
+shows — but the page can't find you, read the PDF, or send the feedback (*Send to agent* falls back
+to a download).
+
+Refuse (\`403\`) a \`POST agent/feedback\` whose \`Origin\` is any site other than that page or your
+server itself (\`http://<the Host header>\`); accept one with no \`Origin\` (it isn't from a browser). A
+browser sends a plain-text POST anywhere a site tells it to, so without this check any site the
+reviewer visits could overwrite their feedback.
+
+If your server stops or restarts, the page keeps the review on screen and finds you again by itself
+(within a few seconds); feedback that couldn't be sent is kept in the page, for the reviewer to send
+again.
 
 In a container (a dev container, say), the reviewer's browser is outside it: start the server on
 \`0.0.0.0\` (the second argument), and make sure its port is forwarded to their machine (in VS Code:
 the *Ports* panel, *Forward a Port*). If the page waits for you though your server is running, it is
 most often that.
 
-This server, run in the review folder (\`python3 review-server.py\`), does all of it, and prints a
-line when feedback arrives, so you can watch its output:
+Any server that answers these will do. This one does all of it, with Python's standard library alone:
+run it in the review folder (\`python3 review-server.py\`). It prints a line when feedback arrives, so
+you can watch its output:
 
 \`\`\`python
 # review-server.py: serves this folder for the grading review page, and takes its feedback.
@@ -542,7 +553,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if origin and origin not in (PAGE, "http://" + self.headers.get("Host", "")):
             return self.send_error(403)
         body = self.rfile.read(int(self.headers["Content-Length"]))
-        json.loads(body)  # refuse what isn't JSON
+        try:
+            json.loads(body)
+        except ValueError:
+            return self.send_error(400, "not JSON")
         with open("${FEEDBACK_FILE}.tmp", "wb") as f:
             f.write(body)
         os.replace("${FEEDBACK_FILE}.tmp", "${FEEDBACK_FILE}")
