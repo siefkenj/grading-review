@@ -40,8 +40,21 @@ describe("buildModel", () => {
         const data = example();
         g2(data).groups[0].grade.rubric_items = ["Corect"];
         g2(data).groups[0].extra = 1;
-        const errors = q2(buildModel(data)).problems.filter((p) => p.severity === "error");
-        expect(errors.map((e) => e.text)).toEqual(expect.arrayContaining([expect.stringContaining('Unknown key "extra"'), expect.stringContaining('no rubric item described "Corect"')]));
+        const problems = q2(buildModel(data)).problems;
+        const errors = problems.filter((p) => p.severity === "error");
+        expect(errors.map((e) => e.text)).toEqual(expect.arrayContaining([expect.stringContaining('no rubric item described "Corect"')]));
+        // A key the format doesn't know is ignored, with a warning.
+        expect(problems.filter((p) => p.severity === "warning").map((e) => e.text)).toEqual(expect.arrayContaining([expect.stringContaining('Unknown key "extra", ignored')]));
+    });
+
+    it("leaves a transcription piece without a box undrawn, and reports only a wrong box", () => {
+        const data = example();
+        const answer = q2data(data).answers.find((a: any) => a.submission === 5817160);
+        answer.transcription = { verbatim: "Chosen: positive\n$$x^3$$", confidence: 0.9, pieces: [{ text: "Chosen: positive" }, { text: "$$x^3$$", box: [0.2, 0.1, 0.4, 0.5] }] };
+        const drawn = () => q2(buildModel(data)).problems.filter((p) => p.text.includes("can't be drawn"));
+        expect(drawn()).toEqual([]);
+        answer.transcription.pieces[1].box = [0.4, 0.1, 0.2, 0.5];
+        expect(drawn().map((p) => p.text)).toEqual([expect.stringContaining("1 of its transcription")]);
     });
 
     it("changes an answer's fingerprint when its grading changes", () => {

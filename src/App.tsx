@@ -13,11 +13,13 @@ import {
     GradeView,
     PageView,
     type PageMarks,
+    FileActions,
     PartBoundary,
     plural,
     QuestionPrompt,
     RubricTable,
     ScanRegion,
+    signed,
     Thread,
     TranscriptionView,
     GroupName,
@@ -104,10 +106,11 @@ export function App() {
         clearTimeout(noteTimer.current);
         noteTimer.current = setTimeout(() => setUndoNote(null), 6000);
     };
-    /** Record a change to the feedback; `announce`: say so, with Undo (for a change that loses something). */
+    /** Record a change to the feedback; `announce`: say so, with Undo (for a change that loses something). Made in a dialog, it goes to the agent at once (all of it). */
     const changeFeedbackState = (update: (f: FeedbackFile) => FeedbackFile, how: How, announce = false) => {
         undoable.change(update, how);
         if (announce) showUndoNote(how.label, "Undo");
+        sendFromDialog();
     };
     const [savedText, setSavedText] = React.useState<string | null>(null);
     const [saveError, setSaveError] = React.useState<string | null>(null);
@@ -426,11 +429,6 @@ export function App() {
         window.addEventListener("pagehide", onHide);
         return () => window.removeEventListener("pagehide", onHide);
     }, []);
-    const saveFile = () => {
-        if (!feedbackText) return;
-        download(FEEDBACK_FILE, stamped());
-        markSent();
-    };
 
     const connectFolder = async (): Promise<{
         folder: Folder;
@@ -559,7 +557,6 @@ export function App() {
             at: placeOf(item),
         });
         setComposing(null);
-        sendFromDialog();
     };
     /** An answer's number in the blinded PDF ("Submission N"), else its id on the grading site. */
     const blindedOf = (question: string, submission: number) => model?.answer(`${question}/${submission}`)?.blinded ?? submission;
@@ -582,12 +579,12 @@ export function App() {
             { label, at: placeOf(old) },
             !next,
         );
-        sendFromDialog();
     };
     /**
-     * Feedback given in a dialog (a group's details, the questions for you) goes to the agent at once,
-     * when the page can reach it directly (its server, or the review's folder): sent once the change
-     * is in (the next render), not by asking for a file over the dialog.
+     * Any change to the feedback made in a dialog (a group's details, the questions for you, a spot
+     * check) sends all of it to the agent at once, when the page can reach it directly (its server, or
+     * the review's folder): once the change is in (the next render), not by asking for a file over the
+     * dialog. Without either, it waits for Send to agent.
      */
     const sendSoon = React.useRef(0);
     const sendsAtOnce = !!section && (section.startsWith("group-") || section.startsWith("asks-") || section.startsWith("spot-")) && (!!agent || folder?.permission === "granted");
@@ -843,7 +840,6 @@ export function App() {
             return !r ? "no" : r.fingerprint === fp ? "yes" : "changed";
         },
         setReviewed: (key, fp, on, label, at) => {
-            sendFromDialog();
             changeFeedbackState(
                 (f) => ({
                     ...f,
@@ -1114,7 +1110,8 @@ export function App() {
                 {dialog === "send" && (
                     <SendDialog
                         onClose={() => setDialog(null)}
-                        onDownload={saveFile}
+                        file={stamped}
+                        onTaken={markSent}
                         onConnect={
                             canUseFolders()
                                 ? async () => {
@@ -1901,42 +1898,100 @@ function InstructionsDialog({ onClose }: { onClose: () => void }) {
 }
 
 function ExportDialog({ model, status, feedback, onClose }: { model: Model; status: (a: AnswerModel) => Status; feedback: FeedbackFile; onClose: () => void }) {
-    const [only, setOnly] = React.useState(true);
-    const [copied, setCopied] = React.useState(false);
-    const keep = only
-        ? (q: string, s: number) => {
-              const a = model.answer(`${q}/${s}`);
-              return !!a && status(a) === "approved";
-          }
-        : null;
-    const grading = exportGrading(model, keep);
-    const text = JSON.stringify(grading, null, 2) + "\n";
-    const all = model.questions.filter((q) => q.graded).flatMap((q) => q.answers);
+    const [only, setOnly] = React.useState(false);
+    const graded = model.questions.filter((q) => q.graded);
+    /** The questions whose grading is downloaded (all of them at first). */
+    const [chosen, setChosen] = React.useState<Set<string>>(() => new Set(graded.map((q) => q.number)));
+    const these = graded.filter((q) => chosen.has(q.number));
+    const keep =
+        only || these.length < graded.length
+            ? (q: string, s: number) => {
+                  if (!chosen.has(q)) return false;
+                  if (!only) return true;
+                  const a = model.answer(`${q}/${s}`);
+                  return !!a && status(a) === "approved";
+              }
+            : null;
+    const approvedIn = (q: QuestionModel) => q.answers.filter((a) => status(a) === "approved").length;
+    const all = these.flatMap((q) => q.answers);
     const approved = all.filter((a) => status(a) === "approved").length;
-    const open = feedback.feedback.filter((f) => f.status === "open").length;
-    const errors = [...model.problems, ...model.questions.flatMap((q) => q.problems)].filter((p) => p.severity === "error").length;
-    const proposed = model.questions.flatMap((q) => q.items.filter((i) => i.proposed).map((i) => `${q.number}: ${i.description}`));
+    const open = feedback.feedback.filter((f) => f.status === "open" && (!("question" in f) || !f.question || chosen.has(f.question))).length;
+    const errors = [...model.problems, ...these.flatMap((q) => q.problems)].filter((p) => p.severity === "error").length;
+    // Items the grading names that the grading site's rubric doesn't have yet: their points go in the file (new_rubric_items), and in rubric.json.
+    const needing = these.filter((q) => q.items.some((i) => i.proposed));
+    const rubric = rubricFile(model.data, feedback.rubrics, needing.map((q) => q.number));
+    const rubricText = JSON.stringify(rubric, null, 2) + "\n";
+    const pointsOf = (n: string, i: { description: string; points: number }) => {
+        const entry = rubric.questions.find((x) => x.number === n)?.rubric.find((r) => r.type === "item" && sameText(r.description, i.description));
+        return entry?.type === "item" ? entry.points : i.points;
+    };
+    // The grading, each question with the items to add to the rubric and their points (for the upload tool to add them so).
+    const exported = exportGrading(model, keep);
+    const grading = {
+        ...exported,
+        questions: exported.questions.map((gq) => {
+            const q = needing.find((x) => x.number === gq.number);
+            const adding = q ? q.items.filter((i) => i.proposed).map((i) => ({ description: i.description, points: pointsOf(q.number, i) })) : [];
+            const { number, ...rest } = gq;
+            return adding.length ? { number, new_rubric_items: adding, ...rest } : gq;
+        }),
+    };
+    const text = JSON.stringify(grading, null, 2) + "\n";
     return (
         <Dialog title="Download grading" onClose={onClose} wide>
             <p>
                 The AI's grading as an <em>offline-grading</em> file, for the canvas-quiz-stats userscript's <strong>Upload external grading</strong> tool (on the assignment's Grade Submissions page).
             </p>
+            {graded.map((q) => (
+                <label key={q.number} className="check">
+                    <input
+                        type="checkbox"
+                        checked={chosen.has(q.number)}
+                        onChange={(e) => {
+                            const next = new Set(chosen);
+                            e.target.checked ? next.add(q.number) : next.delete(q.number);
+                            setChosen(next);
+                        }}
+                    />
+                    Question {q.number}
+                    {q.title ? `: ${q.title}` : ""}{" "}
+                    <span className="muted">
+                        ({approvedIn(q)} of {q.answers.length} approved)
+                    </span>
+                </label>
+            ))}
+            <hr />
             <label className="check">
-                <input type="radio" checked={only} onChange={() => setOnly(true)} /> Only the answers you approved ({approved} of {all.length})
+                <input type="radio" checked={!only} onChange={() => setOnly(false)} /> All grading
             </label>
             <label className="check">
-                <input type="radio" checked={!only} onChange={() => setOnly(false)} /> All of it
+                <input type="radio" checked={only} onChange={() => setOnly(true)} /> Only grading you approved ({approved} of {all.length})
             </label>
             {open > 0 && <p className="warn">{plural(open, "piece", "pieces")} of feedback are still open.</p>}
             {errors > 0 && <p className="bad">The upload would refuse {plural(errors, "thing")} in it: see the problems listed with each question.</p>}
-            {proposed.length > 0 && <p className="hint">If you upload it to the grading site, its rubric needs these items first (the upload tool offers to add them): {proposed.join("; ")}.</p>}
-            <div className="buttons">
-                <button className="primary" onClick={() => download("offline-grading.json", text)}>
-                    Download offline-grading.json
-                </button>
-                <button onClick={() => copyText(text).then(setCopied)}>{copied ? "✓ Copied" : "Copy"}</button>
-            </div>
-            <pre className="instructions">{text}</pre>
+            {needing.length > 0 && (
+                <div className="export-rubric">
+                    <p>
+                        The grading site's rubric doesn't have these items yet. The file gives their points, so the upload tool's <strong>Add them to the rubric…</strong> adds them with these; or upload <strong>rubric.json</strong>, the whole rubric, with the <strong>Rubric JSON</strong> tool first.
+                    </p>
+                    <ul>
+                        {needing.flatMap((q) =>
+                            q.items
+                                .filter((i) => i.proposed)
+                                .map((i) => (
+                                    <li key={`${q.number}:${i.key}`}>
+                                        <span className="muted">{q.number}</span> <span className="export-item">
+                                            <GsMarkdown text={i.description} />
+                                        </span>{" "}
+                                        <strong>{signed(pointsOf(q.number, i))}</strong>
+                                    </li>
+                                )),
+                        )}
+                    </ul>
+                    <FileActions name="rubric.json" text={rubricText} primary={false} />
+                </div>
+            )}
+            <FileActions name="offline-grading.json" text={text} disabled={!grading.questions?.length} />
         </Dialog>
     );
 }
@@ -1945,7 +2000,6 @@ function RubricExportDialog({ model, feedback, onClose }: { model: Model; feedba
     const reviewed = model.questions.filter((q) => q.rubricStage);
     const isApproved = (n: string) => feedback.rubrics.some((r) => r.question === n && r.status === "approved");
     const [chosen, setChosen] = React.useState<Set<string>>(() => new Set(reviewed.filter((q) => isApproved(q.number)).map((q) => q.number)));
-    const [copied, setCopied] = React.useState(false);
     const text = JSON.stringify(rubricFile(model.data, feedback.rubrics, [...chosen]), null, 2) + "\n";
     return (
         <Dialog title="Export rubric" onClose={onClose} wide>
@@ -1972,48 +2026,31 @@ function RubricExportDialog({ model, feedback, onClose }: { model: Model; feedba
             ) : (
                 <p className="muted">No question's rubric was reviewed.</p>
             )}
-            <div className="buttons">
-                <button className="primary" disabled={!chosen.size} onClick={() => download("rubric.json", text)}>
-                    Download rubric.json
-                </button>
-                <button disabled={!chosen.size} onClick={() => copyText(text).then(setCopied)}>
-                    {copied ? "✓ Copied" : "Copy"}
-                </button>
-            </div>
-            <pre className="instructions">{text}</pre>
+            <FileActions name="rubric.json" text={text} disabled={!chosen.size} />
         </Dialog>
     );
 }
 
 /** When the page can't reach the agent: save the feedback as a file, beside review.html, for it. */
-function SendDialog({ onClose, onDownload, onConnect }: { onClose: () => void; onDownload: () => void; onConnect: (() => void) | null }) {
-    const [downloaded, setDownloaded] = React.useState(false);
+function SendDialog({ onClose, file, onTaken, onConnect }: { onClose: () => void; file: () => string; onTaken: () => void; onConnect: (() => void) | null }) {
     const folder = pageFolder();
     return (
         <Dialog title="Send to agent" onClose={onClose}>
             <p>This page can't reach the agent by itself, so it hands the feedback over as a file:</p>
             <ol className="steps-list">
                 <li>
-                    <button
-                        className="primary"
-                        onClick={() => {
-                            onDownload();
-                            setDownloaded(true);
-                        }}
-                    >
-                        {downloaded ? "✓ Downloaded" : "Download"} {FEEDBACK_FILE}
-                    </button>
+                    <FileActions name={FEEDBACK_FILE} text={file} onTaken={onTaken} />
                 </li>
                 <li>
-                    Put it in the same folder as this page
-                    {folder ? ":" : " (review.html)."}
+                    Put it in the review's folder, beside {GRADING_SCRIPT}
+                    {folder ? ":" : "."}
                     {folder && <code className="path">{folder}</code>}
                     <span className="hint">
                         {" "}
                         If the browser saved it in your Downloads folder, move it there (replacing the old one). Firefox can ask where to save each download: Settings → Downloads → Always ask you where to save files.
                     </span>
                 </li>
-                <li>Tell the agent to act on your feedback.</li>
+                <li>Tell the agent to act on your feedback (or, copied, paste it to the agent).</li>
             </ol>
             {onConnect && (
                 <p className="hint">

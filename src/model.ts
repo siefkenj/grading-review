@@ -16,6 +16,8 @@ export const DOUBT_THRESHOLD = 0.8;
 /**
  * Where the pieces of an answer's transcription are, those that can be drawn: a box of four
  * numbers, left of right and above bottom, near the region, in one of the answer's regions.
+ * A piece without a box is left undrawn, as meant (a choice marked on the printed page); `bad`
+ * counts those whose box (or text, or region) is wrong.
  * `null` when it gives none (the page then shows the reading beside the scan).
  */
 export function placedPieces(review: ReviewAnswer | null | undefined): { pieces: TranscriptionPiece[]; bad: number } | null {
@@ -32,7 +34,8 @@ export function placedPieces(review: ReviewAnswer | null | undefined): { pieces:
         p.box[1] < p.box[3] &&
         (p.region === undefined || (Number.isInteger(p.region) && p.region >= 0 && p.region < regions));
     const pieces = given.filter(ok);
-    return { pieces, bad: given.length - pieces.length };
+    const unboxed = given.filter((p) => p && typeof p.text === "string" && p.box === undefined).length;
+    return { pieces, bad: given.length - pieces.length - unboxed };
 }
 
 export interface ItemInfo {
@@ -333,7 +336,7 @@ export function buildModel(raw: unknown): Model {
             }
             const placed = placedPieces(review);
             if (placed?.bad) {
-                problem("warning", `Submission ${submission}: ${placed.bad} of its transcription's "pieces" can't be drawn (each needs "text", and "box": [left, top, right, bottom] as fractions of the region; "region" one of its regions).`);
+                problem("warning", `Submission ${submission}: ${placed.bad} of its transcription's "pieces" can't be drawn (each needs "text"; "box", if given, [left, top, right, bottom] as fractions of the region; "region" one of its regions).`);
             }
             const model: AnswerModel = {
                 key: answerKey(rq.number, submission),

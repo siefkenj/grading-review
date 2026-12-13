@@ -10,6 +10,7 @@ import { awaitingReply, repliesTo, type Feedback, type Reply, type ReviewAnswer,
 import type { ItemInfo, QuestionModel, ResolvedGrade } from "./model";
 import { renderCrop, type OpenPdf, type RegionCrop, type Template, type TemplateRect } from "./pdf";
 import { Context } from "./context";
+import { copyText, download } from "./files";
 
 /** Whether what is drawn is in a dialog over the page. */
 const InDialog = React.createContext(false);
@@ -583,6 +584,13 @@ export function PageView({ pdf, page, rect, marks, onClose }: { pdf: OpenPdf; pa
     const [front, setFront] = React.useState<Front>(null);
     const overlaySizes = useOverlaySizes();
     const hover = (layer: "text" | "annotation") => (k: number | null) => setFront(k === null ? null : { layer, k });
+    // The answer's region in view once the page is drawn: in the middle, or from its top if it is taller than most of the view.
+    const region = React.useRef<SVGRectElement>(null);
+    React.useEffect(() => {
+        const el = region.current;
+        if (!el) return;
+        el.scrollIntoView({ block: el.getBoundingClientRect().height > window.innerHeight * 0.7 ? "start" : "center" });
+    }, [crop]);
     const geometry = crop && rect ? regionBounds(rect, crop.page) : null;
     const g =
         geometry && crop
@@ -629,6 +637,8 @@ export function PageView({ pdf, page, rect, marks, onClose }: { pdf: OpenPdf; pa
                     <image href={crop.url} x={0} y={0} width={crop.page.width} height={crop.page.height} />
                     {rect && (
                         <rect
+                            ref={region}
+                            className="page-region"
                             x={(rect.x1 / 100) * crop.page.width}
                             y={(rect.y1 / 100) * crop.page.height}
                             width={((rect.x2 - rect.x1) / 100) * crop.page.width}
@@ -653,6 +663,59 @@ export function PageView({ pdf, page, rect, marks, onClose }: { pdf: OpenPdf; pa
                 <div className="page-placeholder" style={{ aspectRatio: pdf.pageSize.width / pdf.pageSize.height }} />
             )}
         </Dialog>
+    );
+}
+
+/**
+ * A file the page makes, offered alike everywhere: Download, Copy to clipboard, and View (in a text
+ * area, to read or select from). `text`: its contents, or a function giving them at the moment they
+ * are taken (a time stamp, say). `onTaken`: it was downloaded or copied.
+ */
+export function FileActions({
+    name,
+    text,
+    type = "application/json",
+    disabled = false,
+    primary = true,
+    onTaken,
+}: {
+    name: string;
+    text: string | (() => string);
+    type?: string;
+    disabled?: boolean;
+    primary?: boolean;
+    onTaken?: () => void;
+}) {
+    const [done, setDone] = React.useState<"downloaded" | "copied" | null>(null);
+    const [viewing, setViewing] = React.useState(false);
+    const get = () => (typeof text === "function" ? text() : text);
+    const took = (how: "downloaded" | "copied") => {
+        setDone(how);
+        setTimeout(() => setDone((d) => (d === how ? null : d)), 2500);
+        onTaken?.();
+    };
+    return (
+        <div className={`file-actions${primary ? " main" : ""}${viewing && !disabled ? " viewing" : ""}`}>
+            <div className="file-bar" role="group" aria-label={name}>
+                <span className="file-name">{name}</span>
+                <button
+                    disabled={disabled}
+                    onClick={() => {
+                        download(name, get(), type);
+                        took("downloaded");
+                    }}
+                >
+                    {done === "downloaded" ? "✓ Downloaded" : "Download"}
+                </button>
+                <button disabled={disabled} onClick={() => copyText(get()).then((ok) => ok && took("copied"))}>
+                    {done === "copied" ? "✓ Copied" : "Copy to clipboard"}
+                </button>
+                <button disabled={disabled} className={viewing ? "chosen" : undefined} aria-pressed={viewing} onClick={() => setViewing((v) => !v)}>
+                    View
+                </button>
+            </div>
+            {viewing && !disabled && <textarea className="file-view" readOnly spellCheck={false} rows={16} value={get()} aria-label={name} />}
+        </div>
     );
 }
 
@@ -754,7 +817,12 @@ export function Composer(props: {
     const [adjustment, setAdjustment] = React.useState(props.current?.adjustment ? String(props.current.adjustment) : "");
     const [group, setGroup] = React.useState("");
     const area = React.useRef<HTMLTextAreaElement>(null);
-    React.useEffect(() => area.current?.focus(), []);
+    const box = React.useRef<HTMLDivElement>(null);
+    // All of it in view as it opens (it may open above where the reviewer has scrolled to), clear of the scroll glow.
+    React.useEffect(() => {
+        area.current?.focus({ preventScroll: true });
+        box.current?.scrollIntoView({ block: "nearest" });
+    }, []);
     // In a dialog that sends feedback to the agent at once, the button says so.
     const inDialog = React.useContext(InDialog);
     const app = React.useContext(Context);
@@ -773,7 +841,7 @@ export function Composer(props: {
         props.onSubmit(draft);
     };
     return (
-        <div className="composer">
+        <div className="composer" ref={box}>
             {props.pinned && <p className="hint">Pinned to the place you clicked.</p>}
             <textarea
                 ref={area}
@@ -870,6 +938,10 @@ export function Thread(props: {
 
 function ThreadItem({ f, replies, pinNumber, describe, itemName, onChange }: { f: Feedback } & Omit<React.ComponentProps<typeof Thread>, "items">) {
     const [replying, setReplying] = React.useState(false);
+    // In a dialog that sends feedback to the agent at once, the button says so.
+    const inDialog = React.useContext(InDialog);
+    const app = React.useContext(Context);
+    const sends = inDialog && !!app?.sendsAtOnce;
     const [text, setText] = React.useState("");
     const mine = repliesTo(f, replies);
     const waiting = awaitingReply(f, replies);
@@ -959,7 +1031,7 @@ function ThreadItem({ f, replies, pinNumber, describe, itemName, onChange }: { f
                                 setText("");
                             }}
                         >
-                            Send
+                            {sends ? "Send to agent" : "Reply"}
                         </button>
                         <button onClick={() => setReplying(false)}>Cancel</button>
                     </div>

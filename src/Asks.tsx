@@ -153,7 +153,7 @@ export function AsksDialog({ q, kind, onClose }: { q: QuestionModel; kind: AskKi
                             key={a.id}
                             className={`dot-button${j === k ? " current" : ""}${unanswered.has(a.id) ? "" : " done"}`}
                             onClick={() => setAt(j)}
-                            title={`Question ${j + 1}${unanswered.has(a.id) ? "" : " (answered)"}`}
+                            title={`Question for you ${j + 1}${unanswered.has(a.id) ? "" : " (answered)"}`}
                         >
                             {j + 1}
                         </button>
@@ -207,7 +207,11 @@ function AskCard({ q, ask, onAnswered }: { q: QuestionModel; ask: Ask; onAnswere
         <div className={`ask-card framed-body${answered ? " answered" : ""}`}>
             <div className="ask-head">
                 <span className={`tag ${ask.kind === "check" ? "info" : "warn"}`}>{ask.kind === "check" ? "Check my conclusion" : "General"}</span>
-                {ask.kind === "check" && ask.submission !== undefined && <span className="muted">Submission {q.review?.answers.find((a) => a.submission === ask.submission)?.blinded ?? ask.submission}</span>}
+                <span className="muted">
+                    Question {q.number}
+                    {q.title ? `: ${q.title}` : ""}
+                </span>
+                {ask.kind === "check" && ask.submission !== undefined && <span className="muted">· Submission {q.review?.answers.find((a) => a.submission === ask.submission)?.blinded ?? ask.submission}</span>}
                 {answered && <span className="tag answered-tag">✓ answered</span>}
             </div>
             <div className="ask-text">
