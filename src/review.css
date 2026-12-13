@@ -2567,6 +2567,25 @@ ul.group-list a.group-link:focus-visible {
 .overlay-piece p {
     margin: 0;
 }
+/* Much extracted text: paragraphs flowing over the region, wrapped. */
+.overlay-flow {
+    box-sizing: border-box;
+    padding: 0.1em 0.25em;
+    line-height: 1.25;
+    color: #1d4ed8;
+    background: rgba(255, 255, 255, 0.9);
+    border: 0.04em dashed #60a5fa;
+    border-radius: 0.15em;
+    overflow-wrap: break-word;
+    pointer-events: auto;
+}
+.overlay-para + .overlay-para {
+    margin-top: 0.35em;
+}
+.overlay-run p {
+    display: inline;
+    margin: 0;
+}
 /* The reading under the scan, when the AI didn't say where on it each piece is. */
 .group-member .member-reading.below {
     margin-top: 4px;

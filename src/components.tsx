@@ -487,6 +487,10 @@ function layoutPieces(pieces: TranscriptionPiece[], px: (f: number) => number, p
  */
 export function ReadingOverlay({ pieces, px, py, fs, only, except, onHover, sizes }: { pieces: TranscriptionPiece[]; px: (f: number) => number; py: (f: number) => number; fs: number; sizes: OverlaySizes } & Layering) {
     const at = layoutPieces(pieces, px, py, fs, sizes.sizes);
+    if (spillsOver(pieces, at, px, py, fs)) {
+        // Nothing overlaps in the flowed text, so nothing is brought on top of the rest.
+        return only !== undefined ? null : <FlowedReading pieces={pieces} px={px} py={py} fs={fs} onHover={onHover} />;
+    }
     return (
         <g className="reading-overlay">
             {pieces.map((p, k) => {
@@ -494,6 +498,79 @@ export function ReadingOverlay({ pieces, px, py, fs, only, except, onHover, size
                 const key = `${k}|${p.text}`;
                 return <OverlayPiece key={key} piece={p} cx={at[k].x} cy={at[k].y} px={px} py={py} fs={fs} onSize={(w, h) => sizes.report(key, w, h)} onEnter={() => onHover?.(k)} onLeave={() => onHover?.(null)} />;
             })}
+        </g>
+    );
+}
+
+/**
+ * Whether the pieces, laid out, run off the region (beyond where their own boxes reach, with a
+ * little room): too much text to lay out piece by piece. Not until every piece is measured.
+ */
+function spillsOver(pieces: TranscriptionPiece[], at: { x: number; y: number; w: number; h: number }[], px: (f: number) => number, py: (f: number) => number, fs: number) {
+    if (!at.length || at.some((a) => !a.w)) return false;
+    const room = fs * 0.75;
+    const left = Math.min(px(0), ...pieces.map((p) => px(p.box[0]))) - room;
+    const right = Math.max(px(1), ...pieces.map((p) => px(p.box[2]))) + room;
+    const top = Math.min(py(0), ...pieces.map((p) => py(p.box[1]))) - room;
+    const bottom = Math.max(py(1), ...pieces.map((p) => py(p.box[3]))) + room;
+    return at.some((a) => a.x - a.w / 2 < left || a.x + a.w / 2 > right || a.y - a.h / 2 < top || a.y + a.h / 2 > bottom);
+}
+
+/**
+ * The pieces as paragraphs, in their order: a piece continues the paragraph of the one before
+ * unless it starts well below it (a gap of more than a line's height), or is display math.
+ */
+function paragraphs(pieces: TranscriptionPiece[]): { k: number; text: string }[][] {
+    const heights = pieces.map((p) => p.box[3] - p.box[1]).sort((a, b) => a - b);
+    const line = heights[Math.floor(heights.length / 2)] ?? 0;
+    const out: { k: number; text: string }[][] = [];
+    pieces.forEach((p, k) => {
+        const before = pieces[k - 1];
+        const display = /^\s*\$\$\$/.test(p.text) || (before && /\$\$\$\s*$/.test(before.text));
+        if (!before || display || p.box[1] - before.box[3] > line) out.push([]);
+        out[out.length - 1].push({ k, text: p.text.replace(/\s*\n\s*/g, " ") });
+    });
+    return out;
+}
+
+/**
+ * Much extracted text, as paragraphs flowing over the whole region (wrapped, its math inline), as
+ * big as fits in it: from about the writing's size, made smaller until it fits, but never smaller
+ * than the comments' text (it then runs on below the region).
+ */
+function FlowedReading({ pieces, px, py, fs, onHover }: { pieces: TranscriptionPiece[]; px: (f: number) => number; py: (f: number) => number; fs: number; onHover?: (k: number | null) => void }) {
+    const x = Math.min(px(0), ...pieces.map((p) => px(p.box[0])));
+    const y = Math.min(py(0), ...pieces.map((p) => py(p.box[1])));
+    const w = Math.max(px(1), ...pieces.map((p) => px(p.box[2]))) - x;
+    const h = Math.max(py(1), ...pieces.map((p) => py(p.box[3]))) - y;
+    const heights = pieces.map((p) => py(p.box[3]) - py(p.box[1])).sort((a, b) => a - b);
+    const start = Math.min(Math.max(heights[Math.floor(heights.length / 2)] ?? fs, fs * 1.2), fs * 2.4);
+    const min = fs * 0.9;
+    const [size, setSize] = React.useState(start);
+    const ref = React.useRef<HTMLDivElement>(null);
+    React.useLayoutEffect(() => setSize(start), [start, w, h]);
+    React.useLayoutEffect(() => {
+        const el = ref.current;
+        if (!el || !el.offsetHeight || el.offsetHeight <= h || size <= min) return;
+        // The text's height goes about with the square of its size (taller lines, and more of them).
+        setSize(Math.max(min, size * Math.sqrt(h / el.offsetHeight) * 0.97));
+    }, [size, h, min]);
+    const text = paragraphs(pieces);
+    return (
+        <g className="reading-overlay">
+            <foreignObject x={x} y={y} width={w} height={h} overflow="visible">
+                <div ref={ref} className="overlay-flow" style={{ fontSize: size }} onMouseLeave={() => onHover?.(null)}>
+                    {text.map((para, n) => (
+                        <div key={n} className="overlay-para">
+                            {para.map(({ k, text }) => (
+                                <span key={k} className="overlay-run" onMouseEnter={() => onHover?.(k)}>
+                                    <GsMarkdown text={text} />{" "}
+                                </span>
+                            ))}
+                        </div>
+                    ))}
+                </div>
+            </foreignObject>
         </g>
     );
 }
@@ -530,18 +607,22 @@ function OverlayPiece({
     const start = Math.min(Math.max(h, fs * 1.4), fs * 3.2);
     const [size, setSize] = React.useState(start);
     const ref = React.useRef<HTMLDivElement>(null);
+    /** Whether it is drawn at the size it fits at: only then is its size told (the layout, and whether to flow the text, go by it). */
+    const settled = React.useRef(false);
     React.useLayoutEffect(() => {
         const el = ref.current;
         if (!el || !el.offsetWidth) return;
         // Measured at the size it starts at (its width, in the drawing's units).
         const natural = (el.offsetWidth * start) / size;
         const fit = Math.max(fs * 0.9, Math.min(start, (start * w * 1.15) / natural));
-        if (Math.abs(fit - size) > fs * 0.05) setSize(fit);
+        settled.current = Math.abs(fit - size) <= fs * 0.05;
+        if (!settled.current) setSize(fit);
+        // Again once drawn at that size: it then fits, and is settled.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [start, w, fs]);
+    }, [start, w, fs, size]);
     React.useLayoutEffect(() => {
         const el = ref.current;
-        if (el && el.offsetWidth) onSize(el.offsetWidth, el.offsetHeight);
+        if (el && el.offsetWidth && settled.current) onSize(el.offsetWidth, el.offsetHeight);
     });
     // Room enough for the text, centred on (cx, cy).
     const W = fs * 60;

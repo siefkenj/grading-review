@@ -183,6 +183,7 @@ to a reviewer elsewhere, who sends back ${FEEDBACK_FILE}.
    half a file. Add 1 to \`revision\` each time, and say in \`summary\` what changed.
 5. Tell the person the review is ready: open review.html — from your server's address if you run
    one (below), else from disk${published ? `, or the published page (${published}) with your server's address in it` : ""}.
+   Then start watching for feedback before you end your turn (see *Watching for feedback*).
 
 ## The rubric
 
@@ -592,7 +593,8 @@ To run it:
    log: "Address already in use" means another program has the port; start it on another.
 4. Give the reviewer the address from the log's first line ("Give the reviewer: …").
 5. Leave it running while the reviewer works: the log gets a line, "feedback received", each time
-   they send feedback (see *Watching for feedback*). You may stop and restart it (to change it, say):
+   they send feedback. The log only records it: you must be waiting for it (see *Watching for
+   feedback*). You may stop and restart it (to change it, say):
    the page finds it again. Stop it when the review is done.
 
 Feedback also comes, unasked, when the reviewer reloads or closes the page with some not sent:
@@ -604,12 +606,22 @@ downloaded). Then the feedback comes as a file.
 
 ## Watching for feedback
 
-If the person asks you to keep going until the review is done, wait for ${FEEDBACK_FILE} to change
-(its \`saved\` time, or the file's modification time; in Firefox, a new \`grading-feedback (N).json\`)
-— check every 30 seconds or so, or use \`inotifywait\`, or with your server, wait for a new
-"feedback received" in its log — then act on what needs you, write
-${GRADING_SCRIPT}, and wait again. Stop when nothing is open and the person says the review is
-done.
+**Always watch for feedback.** You only act during a turn: feedback that arrives after you end
+yours waits, unseen, until the person writes to you. So before you end any turn in which you gave
+the reviewer the page or wrote a new revision, start a command **in the background** that exits
+when feedback arrives (with a way of running it whose exit wakes you, such as Claude Code's
+\`run_in_background\`). In the review folder:
+
+- With your server, a new "feedback received" in its log:
+  \`n=$(grep -c "feedback received" review-server.log); until [ "$(grep -c "feedback received" review-server.log)" -gt "$n" ]; do sleep 5; done\`
+- Without one, ${FEEDBACK_FILE} changing (its modification time; \`stat -f %m\` on macOS for
+  \`stat -c %Y\`):
+  \`t=$(stat -c %Y ${FEEDBACK_FILE} 2>/dev/null); until [ "$(stat -c %Y ${FEEDBACK_FILE} 2>/dev/null)" != "$t" ]; do sleep 5; done\`
+  — in Firefox, the feedback is downloaded instead, as a new \`grading-feedback (N).json\`.
+
+When it exits, read the feedback (its \`saved\` time says it is new), act on what needs you,
+write ${GRADING_SCRIPT}, and start watching again. Keep on until nothing is open and the person
+says the review is done.
 
 ## When the review is done
 
