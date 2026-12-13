@@ -282,6 +282,36 @@ details.menu > summary::-webkit-details-marker {
     background: #22c55e;
     margin-right: 2px;
 }
+/* The AI has sent feedback to act on: its changes are to come. */
+.ai-working {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--accent, #2563eb);
+    font-weight: 600;
+}
+.ai-working.quiet {
+    color: #b45309;
+    font-weight: normal;
+}
+.ai-spinner {
+    width: 10px;
+    height: 10px;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    animation: ai-spin 0.9s linear infinite;
+}
+@keyframes ai-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ai-spinner {
+        animation-duration: 3s;
+    }
+}
 .live.stale {
     background: #facc15;
 }
@@ -2900,20 +2930,20 @@ button.tag-button:hover {
     padding: 3px 10px;
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 12px;
-    background: #f1f5f9;
+    background: #fff;
     border-right: 1px solid #c3cad3;
     user-select: all;
 }
 .file-bar button {
     border: none;
     border-radius: 0;
-    background: transparent;
+    background: #f1f5f9;
 }
 .file-bar button + button {
     border-left: 1px solid #c3cad3;
 }
 .file-bar button:hover:not(:disabled) {
-    background: var(--panel);
+    background: #e2e8f0;
 }
 .file-bar button.chosen,
 .file-bar button.chosen:hover {
@@ -2930,11 +2960,15 @@ button.tag-button:hover {
     border-color: #93c5fd;
 }
 .file-actions.main .file-bar .file-name {
-    background: #eff6ff;
+    background: #fff;
     color: #1e3a8a;
 }
 .file-actions.main .file-bar button {
     color: #1d4ed8;
+    background: #eff6ff;
+}
+.file-actions.main .file-bar button:hover:not(:disabled) {
+    background: #dbeafe;
 }
 .file-actions.main .file-bar button.chosen {
     background: var(--accent);

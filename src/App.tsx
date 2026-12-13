@@ -161,6 +161,15 @@ export function App() {
     }, [agent]);
     /** How the feedback was last sent, for a moment after. */
     const [sent, setSent] = React.useState<string | null>(null);
+    /** When the agent last wrote a new revision while the page was open (not the one it opened with). */
+    const [revisionAt, setRevisionAt] = React.useState(0);
+    const shownRevision = model?.data.revision;
+    const firstRevision = React.useRef<number | undefined>(undefined);
+    React.useEffect(() => {
+        if (shownRevision === undefined) return;
+        if (firstRevision.current === undefined) firstRevision.current = shownRevision;
+        else setRevisionAt(Date.now());
+    }, [shownRevision]);
     const [page, setPage] = React.useState<{
         page: number;
         rect: { x1: number; x2: number; y1: number; y2: number } | null;
@@ -807,6 +816,10 @@ export function App() {
     const approved = all.filter((a) => status(a) === "approved").length;
     const changedSince = all.filter((a) => status(a) === "changed").length;
     const waiting = feedback.feedback.filter((f) => awaitingReply(f, model.data.replies)).length;
+    /** Feedback the agent has had (its last message written before the last send), still awaiting its reply: the agent has work to do, and its changes are to come. */
+    const sentAt = Date.parse(feedback.saved) || 0;
+    const lastMessage = (f: Feedback) => Math.max(Date.parse(f.created) || 0, ...f.followups.map((x) => Date.parse(x.created) || 0));
+    const working = feedback.feedback.filter((f) => awaitingReply(f, model.data.replies) && lastMessage(f) <= sentAt).length;
     const toAnswer = feedback.feedback.filter((f) => f.status === "open" && !awaitingReply(f, model.data.replies)).length;
     const ctx: Ctx = {
         sendsAtOnce,
@@ -876,6 +889,7 @@ export function App() {
                             </span>
                         )}
                         <span title="Feedback waiting for the AI">◷ {waiting}</span>
+                        {working > 0 && <AiWorking count={working} since={Math.max(sentAt, revisionAt)} />}
                         {toAnswer > 0 && (
                             <span className="attention" title="Open feedback the AI has replied to: resolve it or reply">
                                 ↩ {toAnswer}
@@ -1273,6 +1287,31 @@ function Menu({ children }: { children: React.ReactNode }) {
                 {children}
             </div>
         </details>
+    );
+}
+
+/**
+ * The agent has feedback to act on, sent and not yet replied to: its changes are to come. How long
+ * since it was sent (or since the agent last changed the grading, if later); after a long while, a
+ * hint that it may not be watching.
+ */
+function AiWorking({ count, since }: { count: number; since: number }) {
+    const [, tick] = React.useState(0);
+    React.useEffect(() => {
+        const t = setInterval(() => tick((n) => n + 1), 10000);
+        return () => clearInterval(t);
+    }, []);
+    const minutes = Math.floor((Date.now() - since) / 60000);
+    const quiet = minutes >= 10;
+    const ago = minutes < 1 ? "just now" : `${minutes} min`;
+    return (
+        <span
+            className={`ai-working${quiet ? " quiet" : ""}`}
+            title={`The AI has ${count} of your feedback to reply to. Its changes appear here as soon as it writes them.${quiet ? ` Nothing from it for ${minutes} minutes: if it isn't working on them, ask it to watch for feedback.` : ""}`}
+        >
+            {quiet ? <span className="ai-idle">◷</span> : <span className="ai-spinner" aria-hidden="true" />}
+            {quiet ? `No update from the AI in ${ago}` : `AI working · ${ago}`}
+        </span>
     );
 }
 
