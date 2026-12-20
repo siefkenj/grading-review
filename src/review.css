@@ -1232,6 +1232,8 @@ figure.snippet svg {
     max-height: 260px;
     border: 1px solid #d1d5db;
     background: #fff;
+}
+figure.snippet svg.zooms {
     cursor: zoom-in;
 }
 figure.snippet figcaption {

@@ -1032,7 +1032,7 @@ export function BorderlineCard({ q, b, suggestion, items, onDecided }: { q: Ques
             <GsMarkdown text={b.issue} />
             {/* The answer beside the grade the AI would give it, in the whole rubric (stacked when there isn't room). */}
             <div className="borderline-row">
-                <SnippetView q={q} s={b} wide bare urgent />
+                <SnippetView q={q} s={b} wide bare zoom urgent />
                 {suggestion && (
                     <div className="suggestion">
                         <span className="label">The AI would give</span>
@@ -1170,9 +1170,31 @@ function ProposedGroupCard(props: {
     );
 }
 
-/** Part of an answer (a box in its region, or all of it), drawn when it comes into view; a click shows its page. */
-/** `reading`: with the text the AI extracted from it, over the writing where it placed it (else under the scan). */
-export function SnippetView({ q, s, wide, bare, urgent, height, reading }: { q: QuestionModel; s: Snippet; wide?: boolean; bare?: boolean; urgent?: boolean; height?: number; reading?: boolean }) {
+/**
+ * Part of an answer (a box in its region, or all of it), drawn when it comes into view.
+ * `bare`: no caption. `zoom`: a click shows the whole page (by default when it has a caption; off
+ * when what it is in takes the click). `reading`: with the text the AI extracted from it, over the
+ * writing where it placed it (else under the scan).
+ */
+export function SnippetView({
+    q,
+    s,
+    wide,
+    bare,
+    zoom = !bare,
+    urgent,
+    height,
+    reading,
+}: {
+    q: QuestionModel;
+    s: Snippet;
+    wide?: boolean;
+    bare?: boolean;
+    zoom?: boolean;
+    urgent?: boolean;
+    height?: number;
+    reading?: boolean;
+}) {
     const ctx = React.useContext(Context);
     const answer: ReviewAnswer | undefined = q.review?.answers.find((a) => a.submission === s.submission);
     const where = answer?.where?.[s.region ?? 0];
@@ -1267,8 +1289,14 @@ export function SnippetView({ q, s, wide, bare, urgent, height, reading }: { q: 
             style={height ? { width: Math.round((aspect ?? 2) * height), maxWidth: "100%" } : undefined}
         >
             {crop && view ? (
-                <svg viewBox={view} role="img" aria-label={`Part of submission ${answer?.blinded ?? s.submission}'s answer`} onClick={bare ? undefined : () => ctx.showPage(where.pdf_page, where)}>
-                    {!bare && <title>Click to show the whole page</title>}
+                <svg
+                    viewBox={view}
+                    role="img"
+                    aria-label={`Part of submission ${answer?.blinded ?? s.submission}'s answer`}
+                    className={zoom ? "zooms" : undefined}
+                    onClick={zoom ? () => ctx.showPage(where.pdf_page, where) : undefined}
+                >
+                    {zoom && <title>Show the whole page</title>}
                     <image href={crop.url} x={crop.x} y={crop.y} width={crop.width} height={crop.height} preserveAspectRatio="none" />
                     {outline && (
                         <rect

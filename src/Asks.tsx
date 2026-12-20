@@ -121,6 +121,8 @@ export function AsksDialog({ q, kind, onClose }: { q: QuestionModel; kind: AskKi
     React.useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName)) return;
+            // Not while the whole page is shown over it (wherever the focus is).
+            if ([...document.querySelectorAll("dialog[open]")].some((d) => !d.querySelector(".asks-nav"))) return;
             if (e.key === "ArrowRight") go(1);
             else if (e.key === "ArrowLeft") go(-1);
         };
@@ -219,7 +221,7 @@ function AskCard({ q, ask, onAnswered }: { q: QuestionModel; ask: Ask; onAnswere
             </div>
             {ask.kind === "check" && ask.submission !== undefined && (
                 <div className="borderline-row">
-                    <SnippetView q={q} s={{ submission: ask.submission, region: ask.region, box: ask.box }} wide bare urgent reading />
+                    <SnippetView q={q} s={{ submission: ask.submission, region: ask.region, box: ask.box }} wide bare zoom urgent reading />
                     {ask.grade && (
                         <div className="suggestion">
                             <span className="label">The AI gave</span>
@@ -240,7 +242,7 @@ function AskCard({ q, ask, onAnswered }: { q: QuestionModel; ask: Ask; onAnswere
                         {refs.map((r) => {
                             const where = q.review?.answers.find((a) => a.submission === r.submission)?.where?.[r.region ?? 0];
                             return (
-                                <figure key={r.submission} className="ref-card" onClick={() => where && ctx.showPage(where.pdf_page, where)} title="Click to show the whole page">
+                                <figure key={r.submission} className="ref-card" onClick={() => where && ctx.showPage(where.pdf_page, where)} title="Show the whole page">
                                     <span className="scan-badge">
                                         #{blinded(r.submission)}
                                         {where ? ` p. ${where.pdf_page}` : ""}
