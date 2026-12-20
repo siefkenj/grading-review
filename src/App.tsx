@@ -24,6 +24,7 @@ import {
     TranscriptionView,
     GroupName,
     type PinMark,
+    WhatChanged,
 } from "./components";
 import { awaitingReply, emptyFeedback, MODE_NAMES, type Stage, FEEDBACK_FILE, GRADING_SCRIPT, parseFeedback, repliesTo, type Feedback, type FeedbackFile, type FeedbackTarget, type ReviewAnswer } from "./formats";
 import {
@@ -56,6 +57,7 @@ import { useUndoable, type How } from "./undo";
 import { GroupDetails, RubricStageView } from "./RubricStage";
 import { AsksDialog, QuestionsSummary, waitingForYou, type AskKind } from "./Asks";
 import { SpotCheckDialog, SpotCheckPanel } from "./SpotCheck";
+import { answerChanges, changeLines, type AnswerSnapshot } from "./changes";
 import { rubricFile, sameText } from "./rubric-model";
 
 const instructionsText = () => document.getElementById("ai-instructions")?.textContent?.trim() ?? "";
@@ -176,7 +178,7 @@ export function App() {
     } | null>(null);
     const [focused, setFocused] = React.useState<string | null>(null);
     const [composing, setComposing] = React.useState<string | null>(null);
-    const [baseline, setBaseline] = React.useState<Record<string, string> | null>(null);
+    const [baseline, setBaseline] = React.useState<Record<string, { fingerprint: string; snapshot: AnswerSnapshot }> | null>(null);
     const revision = React.useRef(0);
 
     const review = model ? `${model.data.assignment?.assignment_id ?? model.data.grading.assignment?.assignment_id ?? "?"}:${model.data.pdf.file}` : null;
@@ -256,16 +258,16 @@ export function App() {
     // "Changed by the AI": against the grading as it was when the page was loaded (or changes were last marked seen).
     React.useEffect(() => {
         if (!model || baseline) return;
-        setBaseline(Object.fromEntries(model.questions.flatMap((q) => q.answers.map((a) => [a.key, a.fingerprint]))));
+        setBaseline(Object.fromEntries(model.questions.flatMap((q) => q.answers.map((a) => [a.key, { fingerprint: a.fingerprint, snapshot: a.snapshot }]))));
     }, [model, baseline]);
     const changed = React.useMemo(() => {
         const out = new Set<string>();
-        if (model && baseline) for (const q of model.questions) for (const a of q.answers) if (baseline[a.key] !== a.fingerprint) out.add(a.key);
+        if (model && baseline) for (const q of model.questions) for (const a of q.answers) if (baseline[a.key]?.fingerprint !== a.fingerprint) out.add(a.key);
         return out;
     }, [model, baseline]);
     const markSeen = () => {
         if (!model) return;
-        setBaseline(Object.fromEntries(model.questions.flatMap((q) => q.answers.map((a) => [a.key, a.fingerprint]))));
+        setBaseline(Object.fromEntries(model.questions.flatMap((q) => q.answers.map((a) => [a.key, { fingerprint: a.fingerprint, snapshot: a.snapshot }]))));
     };
 
     // The PDF: beside the page if it is served (npm run dev, or any web server), else kept from an earlier visit, or read from the folder.
@@ -532,6 +534,7 @@ export function App() {
                                   submission: a.submission,
                                   revision: model!.data.revision,
                                   fingerprint: a.fingerprint,
+                                  seen: a.snapshot,
                               })),
                           ]
                         : rest,
@@ -852,11 +855,20 @@ export function App() {
             const r = feedback.reviewed.find((x) => x.key === key);
             return !r ? "no" : r.fingerprint === fp ? "yes" : "changed";
         },
-        setReviewed: (key, fp, on, label, at) => {
+        reviewedSeen: (key) => feedback.reviewed.find((x) => x.key === key)?.seen,
+        changesOf: (a, since) => {
+            if (since === "opened") {
+                const was = baseline?.[a.key];
+                return was ? answerChanges(was.snapshot, a.snapshot) : [];
+            }
+            const ap = feedback.approvals.find((x) => x.question === a.question && x.submission === a.submission);
+            return ap?.seen ? answerChanges(ap.seen, a.snapshot) : null;
+        },
+        setReviewed: (key, fp, on, label, at, seen) => {
             changeFeedbackState(
                 (f) => ({
                     ...f,
-                    reviewed: [...f.reviewed.filter((x) => x.key !== key), ...(on ? [{ key, fingerprint: fp }] : [])],
+                    reviewed: [...f.reviewed.filter((x) => x.key !== key), ...(on ? [{ key, fingerprint: fp, ...(seen ? { seen } : {}) }] : [])],
                 }),
                 { label, at },
             );
@@ -1799,8 +1811,8 @@ function AnswerView({ q, a }: { q: QuestionModel; a: AnswerModel }) {
                         low confidence
                     </span>
                 )}
-                {ctx.changed.has(a.key) && <span className="tag info">changed by the AI</span>}
-                {status === "changed" && <span className="tag warn">changed since you approved</span>}
+                {ctx.changed.has(a.key) && <WhatChanged className="tag info" label="changed by the AI" lines={changeLines(ctx.changesOf(a, "opened"))} />}
+                {status === "changed" && <WhatChanged className="tag warn" label="changed since you approved" lines={changeLines(ctx.changesOf(a, "approved"))} />}
                 {waiting && <span className="tag">waiting for the AI</span>}
                 {replied && <span className="tag attention">the AI replied</span>}
                 <span className="spacer" />

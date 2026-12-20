@@ -1451,8 +1451,11 @@ ol.gs-rubric {
     border-right: 1px solid #eef0f3;
     font-weight: 700;
 }
-.gs-points input {
+.gs-points input,
+.gs-points .points-value {
     width: 3.4em;
+    font: inherit;
+    font-size: 14px;
     font-weight: 700;
     text-align: right;
     border-color: transparent;
@@ -1463,6 +1466,12 @@ ol.gs-rubric {
     font-size: 12px;
     color: var(--muted);
     font-weight: 400;
+}
+/* The original's points, set as the proposed one's box is (without the box). */
+.gs-points .points-value {
+    display: inline-block;
+    border: 1px solid transparent;
+    color: inherit;
 }
 .gs-desc {
     padding: 4px 6px;
@@ -1694,8 +1703,10 @@ ol.gs-rubric.readonly {
     background: #f8fafc;
     color: #334155;
 }
+/* Its description set as the proposed one's is (its padding and the typeset text's, and size), so the two read alike. */
 .gs-item.original .gs-desc {
-    padding: 6px 10px;
+    padding: 10px 14px;
+    font-size: 14px;
 }
 .gs-item.original .gs-desc p,
 .gs-item.none p {
@@ -2996,4 +3007,31 @@ textarea.file-view {
 }
 .file-actions.main textarea.file-view {
     border-color: #93c5fd;
+}
+
+/* What changed (since approved, reviewed, or the page opened): a list opened below its tag. */
+.what-changed-wrap {
+    position: relative;
+    display: inline-flex;
+}
+ul.what-changed {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    z-index: 30;
+    width: max-content;
+    max-width: min(520px, 80vw);
+    margin: 0;
+    padding: 8px 12px 8px 26px;
+    background: #fff;
+    border: 1px solid #d5d9de;
+    border-radius: 6px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.14);
+    color: var(--text, #1f2937);
+    font-size: 13px;
+    font-weight: normal;
+    line-height: 1.45;
+    white-space: normal;
+    text-align: left;
+    cursor: default;
 }

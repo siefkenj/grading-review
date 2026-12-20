@@ -118,6 +118,18 @@ export function originalOf(item: ProposedItem): { id: number | null; description
     return { id: item.id, description: was.description, points: was.points };
 }
 
+/**
+ * Whether the AI proposes a rubric that differs from the one provided: an item added, removed,
+ * reworded, given other points, or moved. Its own word for an item ("changed") doesn't count, only
+ * what differs.
+ */
+export function proposesChange(stage: RubricStageModel): boolean {
+    if (!stage.review.provided) return true;
+    const original = originalRubric(stage);
+    const proposed = stage.items.filter((i) => !i.removed);
+    return original.length !== proposed.length || proposed.some((i, k) => !sameText(i.item.description, original[k].description) || i.item.points !== original[k].points);
+}
+
 /** The rubric provided (the PDF's), as the reviewer's items: its lines, each tied to the proposed item it became. */
 export const originalRubric = (stage: RubricStageModel): RubricDecision["items"] =>
     stage.items.flatMap((i) => {

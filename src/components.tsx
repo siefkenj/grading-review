@@ -56,12 +56,59 @@ export class PartBoundary extends React.Component<{ children: React.ReactNode; r
     }
 }
 
-/** Reviewed or not, in words (Unreviewed / ✓ Reviewed / ⟳ Changed since reviewed): a pill that toggles it, or (without `onToggle`) just says it. */
-export function ReviewedToggle({ state, onToggle }: { state: "yes" | "changed" | "no"; onToggle?: () => void }) {
-    const words = state === "yes" ? "✓ Reviewed" : state === "changed" ? "⟳ Changed since reviewed" : "Unreviewed";
-    // Without onToggle: just the status (reviewing is done in the details).
-    if (!onToggle) return <span className={`reviewed-toggle status ${state}`}>{words}</span>;
+/**
+ * A tag saying something changed ("changed since you approved") that opens, below it, what did:
+ * `lines`, one change each.
+ */
+export function WhatChanged({ label, lines, className }: { label: string; lines: string[]; className: string }) {
+    const [open, setOpen] = React.useState(false);
     return (
+        <span className="what-changed-wrap">
+            <button
+                className={`${className} tag-button`}
+                aria-expanded={open}
+                title={lines.join("\n")}
+                onClick={(e) => {
+                    // Not the link or row it may be in.
+                    e.stopPropagation();
+                    e.preventDefault();
+                    setOpen((o) => !o);
+                }}
+            >
+                {label} {open ? "▴" : "▾"}
+            </button>
+            {open && (
+                <ul
+                    className="what-changed"
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        e.preventDefault();
+                    }}
+                >
+                    {lines.map((l, k) => (
+                        <li key={k}>{l}</li>
+                    ))}
+                </ul>
+            )}
+        </span>
+    );
+}
+
+/** Reviewed or not, in words (Unreviewed / ✓ Reviewed / ⟳ Changed since reviewed): a pill that toggles it, or (without `onToggle`) just says it. */
+export function ReviewedToggle({ state, onToggle, changes }: { state: "yes" | "changed" | "no"; onToggle?: () => void; changes?: string[] }) {
+    const words = state === "yes" ? "✓ Reviewed" : state === "changed" ? "⟳ Changed since reviewed" : "Unreviewed";
+    // Changed: what did, opened from beside it.
+    const what = state === "changed" && changes ? <WhatChanged className="tag warn" label="what changed" lines={changes} /> : null;
+    // Without onToggle: just the status (reviewing is done in the details).
+    if (!onToggle)
+        return (
+            <>
+                <span className={`reviewed-toggle status ${state}`}>{words}</span>
+                {what}
+            </>
+        );
+    return (
+        <>
         <button
             className={`reviewed-toggle ${state}`}
             role="checkbox"
@@ -75,6 +122,8 @@ export function ReviewedToggle({ state, onToggle }: { state: "yes" | "changed" |
         >
             {words}
         </button>
+        {what}
+        </>
     );
 }
 

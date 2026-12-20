@@ -13,6 +13,7 @@
  * - `grading-feedback.json`, written by the review page: what the reviewer approved, and their
  *   feedback for the agent.
  */
+import type { AnswerSnapshot } from "./changes";
 import type { ItemRef, OfflineFile } from "./grading/offline-format";
 import type { RegionRect } from "./grading/region-view";
 
@@ -236,6 +237,8 @@ export interface Approval {
     revision: number;
     /** The grading approved (its group, grade and annotations), to tell when it changes. */
     fingerprint: string;
+    /** The same, in words: for the page to say what changed since (not for the agent). */
+    seen?: AnswerSnapshot;
 }
 
 export type FeedbackTarget = "general" | "question" | "group" | "answer" | "annotation" | "transcription" | "rubric" | "rubric-item" | "borderline" | "proposed-group" | "ask" | "spot-check";
@@ -306,7 +309,7 @@ export interface FeedbackFile {
     seen_revision: number;
     approvals: Approval[];
     /** What the reviewer has marked as reviewed (a proposed group: "<question>/group/<title>"), with the fingerprint of what they saw. */
-    reviewed: { key: string; fingerprint: string }[];
+    reviewed: { key: string; fingerprint: string; seen?: ProposedGroup }[];
     /** Each question's rubric as the reviewer approved (or is editing) it. */
     rubrics: RubricDecision[];
     feedback: Feedback[];
@@ -317,7 +320,7 @@ export interface FeedbackFile {
 }
 
 export const FEEDBACK_ABOUT =
-    "Written by the grading review page (review.html) for the agent that wrote ai-grading.js. `approvals`: the answers the reviewer approved, at a revision; an approval whose `fingerprint` no longer matches the answer's grading is shown as changed since. `feedback`: the reviewer's comments, each on the whole grading (`on: \"general\"`), a question, a group (by `group` title), an answer (by `submission`), one of its annotations (`annotation`, its index), or its transcription; with `pin` (a place on the answer: `region`, and `at` as fractions of it), `proposed_grade` and `proposed_group` when the reviewer gave them, and `followups`. Each needs a reply (in ai-grading.js's `replies`) while it is `open` and its replies have `seen` fewer than 1 + its number of follow-ups. `rubrics`: each question's rubric as the reviewer approved it (`status: \"approved\"`: mark with exactly these `items`) or is still editing it (`\"draft\"`); `from` ties an item to the proposed item it came from; `use` says whether the reviewer chose the original rubric or the proposed one (ignore `proposed_items`). Rubric feedback is on a question's proposed rubric as a whole (`on: \"rubric\"`), a proposed item (`item`: its index and description), a borderline answer (`borderline`: its id; `proposed_grade` is the reviewer's decision), or a proposed group (`group`; with `submissions`, about those of its answers). Answers to the agent's questions (`questions_for_you`) are feedback with `on: \"ask\"`: `ask` (the question's id), `choice` (an option, or \"yes\" / \"no\" for a check), `text`, and for a check answered no, `proposed_grade`. `reviewed`: what the reviewer has marked as looked over (a proposed group: `<question>/group/<title>`), to tell when it changes. Spot checks are feedback with `on: \"spot-check\"` and `points` (the score of the answers the reviewer looked at a sample of), with `submissions` if about some of them. `problems`: what the page found wrong in ai-grading.js. `pdf_kept`: the PDF the page has kept (its `file` name and size in `bytes`): while it is the PDF of ai-grading.js, leave `pdf.data` out.";
+    "Written by the grading review page (review.html) for the agent that wrote ai-grading.js. `approvals`: the answers the reviewer approved, at a revision; an approval whose `fingerprint` no longer matches the answer's grading is shown as changed since. `feedback`: the reviewer's comments, each on the whole grading (`on: \"general\"`), a question, a group (by `group` title), an answer (by `submission`), one of its annotations (`annotation`, its index), or its transcription; with `pin` (a place on the answer: `region`, and `at` as fractions of it), `proposed_grade` and `proposed_group` when the reviewer gave them, and `followups`. Each needs a reply (in ai-grading.js's `replies`) while it is `open` and its replies have `seen` fewer than 1 + its number of follow-ups. `rubrics`: each question's rubric as the reviewer approved it (`status: \"approved\"`: mark with exactly these `items`) or is still editing it (`\"draft\"`); `from` ties an item to the proposed item it came from; `use` says whether the reviewer chose the original rubric or the proposed one (ignore `proposed_items`). Rubric feedback is on a question's proposed rubric as a whole (`on: \"rubric\"`), a proposed item (`item`: its index and description), a borderline answer (`borderline`: its id; `proposed_grade` is the reviewer's decision), or a proposed group (`group`; with `submissions`, about those of its answers). Answers to the agent's questions (`questions_for_you`) are feedback with `on: \"ask\"`: `ask` (the question's id), `choice` (an option, or \"yes\" / \"no\" for a check), `text`, and for a check answered no, `proposed_grade`. `reviewed`: what the reviewer has marked as looked over (a proposed group: `<question>/group/<title>`), to tell when it changes. Spot checks are feedback with `on: \"spot-check\"` and `points` (the score of the answers the reviewer looked at a sample of), with `submissions` if about some of them. `seen`, in approvals and `reviewed`: what the reviewer saw, for the page to say what changed since (ignore it). `problems`: what the page found wrong in ai-grading.js. `pdf_kept`: the PDF the page has kept (its `file` name and size in `bytes`): while it is the PDF of ai-grading.js, leave `pdf.data` out.";
 
 export function emptyFeedback(): FeedbackFile {
     return {

@@ -9,6 +9,7 @@ import { checkOfflineText, SCAN_GROUP_TITLE, type Annotation, type ItemRef, type
 import type { GsRubricPayload } from "./grading/types";
 import { fingerprint, GRADING_MODES, MODE_NAMES, REVIEW_FORMAT, REVIEW_FORMAT_VERSION, type AiGrading, type GradingMode, type ReviewAnswer, type ReviewQuestion, type TranscriptionPiece } from "./formats";
 import { rubricStage, type RubricStageModel } from "./rubric-model";
+import type { AnswerSnapshot } from "./changes";
 
 /** Below this, the agent's confidence counts as doubtful (the upload tool's default threshold). */
 export const DOUBT_THRESHOLD = 0.8;
@@ -74,6 +75,8 @@ export interface AnswerModel {
     score: number | null;
     /** Its grading in short (group, grade, annotations): an approval of it holds while this stays the same. */
     fingerprint: string;
+    /** Its grading in words, to tell what changed (see changes.ts). */
+    snapshot: AnswerSnapshot;
     /** Why it is doubtful, if it is. */
     doubts: string[];
 }
@@ -358,6 +361,17 @@ export function buildModel(raw: unknown): Model {
                     ])
                 ),
                 doubts,
+                snapshot: {
+                    group: membership?.group.title ?? null,
+                    items: (grade?.items ?? []).map((i) => ({ description: i.description, points: i.points })),
+                    adjustment: grade?.adjustment ?? null,
+                    comment: grade?.comment ?? null,
+                    score: scoreOf(grade),
+                    annotations: annotations.map((n) => {
+                        const linked = n.item === null ? null : (items.find((i) => i.key === n.item)?.description ?? null);
+                        return `${n.kind}${n.box ? " (boxed)" : ""}${linked ? ` on “${linked.replace(/\s+/g, " ").trim().slice(0, 60)}”` : ""}${n.text ? `: “${n.text.replace(/\s+/g, " ").trim().slice(0, 80)}”` : ""}`;
+                    }),
+                },
             };
             byKey.set(model.key, model);
             return model;

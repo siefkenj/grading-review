@@ -17,7 +17,8 @@ import type { ItemRef } from "./grading/offline-format";
 import { fingerprint, GRADING_MODES, MODE_NAMES, type Feedback, type ProposedGroup, type GradingMode, type ReviewAnswer, type RubricDecision, type Snippet } from "./formats";
 import { DOUBT_THRESHOLD, placedPieces, type ItemInfo, type QuestionModel } from "./model";
 import { renderCrop, type RegionCrop } from "./pdf";
-import { isEdited, originalOf, originalRubric, rubricInUse, sameText, type ProposedGrade, type ProposedItemModel, type RubricStageModel } from "./rubric-model";
+import { changeLines, groupChanges } from "./changes";
+import { isEdited, originalOf, originalRubric, proposesChange, rubricInUse, sameText, type ProposedGrade, type ProposedItemModel, type RubricStageModel } from "./rubric-model";
 
 type Items = RubricDecision["items"];
 
@@ -173,7 +174,7 @@ export function RubricStageView({ q }: { q: QuestionModel }) {
                     }
                   : {
                         kind: "draft",
-                        text: stage.review.provided ? "The AI proposes a change to your rubric" : "Proposed by the AI",
+                        text: !stage.review.provided ? "Proposed by the AI" : proposesChange(stage) ? "The AI proposes a change to your rubric" : "The AI keeps your rubric as it is",
                     };
 
     return (
@@ -378,7 +379,7 @@ function RubricCompare(props: {
         ...originalOf(i.item)!,
         from: i.index,
     });
-    const same = (a: { description: string; points: number }, b: { description: string; points: number } | null) => b !== null && a.description === b.description && a.points === b.points;
+    const same = (a: { description: string; points: number }, b: { description: string; points: number } | null) => b !== null && sameText(a.description, b.description) && a.points === b.points;
 
     return (
         <div className={`rubric-compare${provided ? ` two use-${props.using}` : ""}`}>
@@ -472,7 +473,8 @@ function OriginalCell({ number, line }: { number: number; line: { description: s
         <div className="gs-item original">
             <span className="gs-key">{number}</span>
             <span className="gs-points">
-                {signed(line.points)} <span>pts</span>
+                <span className="points-value">{signed(line.points)}</span>
+                <span>pts</span>
             </span>
             <span className="gs-desc">
                 <GsMarkdown text={line.description} />
@@ -716,9 +718,15 @@ function GroupReviewed({ q, group, toggle }: { q: QuestionModel; group: Proposed
     const key = `${q.number}/group/${group.title}`;
     const fp = fingerprint(JSON.stringify(group));
     const state = ctx.reviewedState(key, fp);
+    const seen = state === "changed" ? ctx.reviewedSeen(key) : undefined;
+    const itemName = (ref: number | string) => {
+        const i = (q.rubricStage?.items ?? []).find((x) => (typeof ref === "number" ? x.item.id === ref : sameText(x.item.description, ref)));
+        return i ? `${signed(i.item.points)} “${i.item.description.replace(/\s+/g, " ").trim().slice(0, 80)}”` : `“${ref}”`;
+    };
     return (
         <ReviewedToggle
             state={state}
+            changes={state === "changed" ? changeLines(seen ? groupChanges(seen, group, itemName) : null) : undefined}
             onToggle={
                 !toggle
                     ? undefined
@@ -726,7 +734,7 @@ function GroupReviewed({ q, group, toggle }: { q: QuestionModel; group: Proposed
                           ctx.setReviewed(key, fp, state !== "yes", `${state === "yes" ? "Mark as not reviewed" : "Mark as reviewed"}: the group “${group.title}” (question ${q.number})`, {
                               question: q.number,
                               view: "rubric",
-                          })
+                          }, group)
             }
         />
     );
@@ -766,10 +774,14 @@ function ModeToggle({ mode, suggested, onChoose }: { mode: GradingMode | null; s
  * An item's points, typed: what is typed is kept as it is while it isn't a number yet ("-", "", "1."),
  * and saved once it is one; leaving the field puts back the points saved.
  */
+/** Points as typed: "+1", "−1" (as shown) and "-1" alike. */
+const parsePoints = (t: string) => (t.trim() === "" ? NaN : Number(t.replace("−", "-")));
+
 function PointsInput({ value, onChange }: { value: number; onChange: (points: number) => void }) {
-    const [text, setText] = React.useState(String(value));
+    // Shown signed, as the original rubric's points are (+1, −1, 0).
+    const [text, setText] = React.useState(signed(value));
     // The points changed from elsewhere (undo, Use original): shown, unless they are what is typed.
-    React.useEffect(() => setText((t) => (Number(t) === value && t.trim() !== "" ? t : String(value))), [value]);
+    React.useEffect(() => setText((t) => (parsePoints(t) === value ? t : signed(value))), [value]);
     return (
         <input
             type="text"
@@ -777,10 +789,10 @@ function PointsInput({ value, onChange }: { value: number; onChange: (points: nu
             value={text}
             onChange={(e) => {
                 setText(e.target.value);
-                const n = Number(e.target.value.replace("−", "-"));
-                if (e.target.value.trim() !== "" && Number.isFinite(n)) onChange(n);
+                const n = parsePoints(e.target.value);
+                if (Number.isFinite(n)) onChange(n);
             }}
-            onBlur={() => setText(String(value))}
+            onBlur={() => setText(signed(value))}
             aria-label="Points"
             data-app-undo
         />

@@ -1,7 +1,7 @@
 /** What the page's parts share: the grading, the reviewer's feedback, and what changes them. */
 import React from "react";
 import type { Draft } from "./components";
-import type { Feedback, FeedbackFile, RubricDecision } from "./formats";
+import type { Feedback, FeedbackFile, ProposedGroup, RubricDecision } from "./formats";
 import type { AnswerModel, Model } from "./model";
 import type { OpenPdf, Template } from "./pdf";
 
@@ -15,6 +15,8 @@ export interface Ctx {
     template: Template | null;
     status: (a: AnswerModel) => Status;
     changed: Set<string>;
+    /** How answer `a`'s grading changed: since the reviewer approved it (null: not known, an approval from before the page kept what was seen), or since the page opened (or changes were marked seen). */
+    changesOf: (a: AnswerModel, since: "approved" | "opened") => string[] | null;
     focused: string | null;
     setFocused: (k: string) => void;
     approve: (as: AnswerModel[], on: boolean) => void;
@@ -31,8 +33,10 @@ export interface Ctx {
     sendsAtOnce: boolean;
     /** Whether the reviewer marked `key` as reviewed: as it is now (`fingerprint`), or before it changed. */
     reviewedState: (key: string, fingerprint: string) => "yes" | "changed" | "no";
+    /** What the reviewer saw of `key` when they marked it reviewed (undefined: not known). */
+    reviewedSeen: (key: string) => ProposedGroup | undefined;
     /** Mark `key` reviewed (or not), as an undoable change described by `label`. */
-    setReviewed: (key: string, fingerprint: string, on: boolean, label: string, at?: { question: string; view?: "rubric" | "marking" }) => void;
+    setReviewed: (key: string, fingerprint: string, on: boolean, label: string, at?: { question: string; view?: "rubric" | "marking" }, seen?: ProposedGroup) => void;
     /** Go to a part of question `question`'s rubric view (`section`, e.g. "group-all-four") as a link does: a new history entry. */
     goToSection: (question: string, section: string) => void;
     composing: string | null;
