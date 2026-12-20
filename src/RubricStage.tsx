@@ -260,6 +260,14 @@ export function RubricStageView({ q }: { q: QuestionModel }) {
                         ) : (
                             <span className="muted"> none — the AI proposed no groups.</span>
                         )}
+                        {/* Comments on groups the AI no longer proposes (renamed, merged, split up): the conversation stays. */}
+                        <Thread
+                            items={feedbackOn((f) => f.on === "proposed-group" && !stage.groups.some(({ group }) => onGroup(f, q, group)))}
+                            replies={ctx.model.data.replies}
+                            itemName={String}
+                            describe={(f) => `on the group “${f.group}”, which the AI no longer proposes`}
+                            onChange={ctx.changeFeedback}
+                        />
                     </div>
                 )}
                 {stage.review.mode?.reasoning && (
@@ -631,7 +639,7 @@ function GroupBody({
     const { group, members } = found;
     const sorted = [...members].sort((a, b) => (a.confidence ?? 2) - (b.confidence ?? 2));
     const blinded = (s: number) => q.review?.answers.find((a) => a.submission === s)?.blinded ?? s;
-    const thread = ctx.feedback.feedback.filter((f) => f.question === q.number && f.on === "proposed-group" && f.group === group.title);
+    const thread = ctx.feedback.feedback.filter((f) => onGroup(f, q, group));
     return (
         <div className="group-body">
             <div className="group-details-top">
@@ -640,7 +648,7 @@ function GroupBody({
                     {/* The comments on the group, and the one being written: under its status, beside the rubric (in view). */}
                     {(thread.length > 0 || composing) && (
                         <div className="group-details-comments">
-                            <Thread items={thread} replies={ctx.model.data.replies} itemName={String} describe={(f) => describeSome(f, blinded)} onChange={ctx.changeFeedback} />
+                            <Thread items={thread} replies={ctx.model.data.replies} itemName={String} describe={(f) => describeGroupComment(f, group, blinded)} onChange={ctx.changeFeedback} />
                             {composing && (
                                 <Composer
                                     placeholder={
@@ -696,6 +704,16 @@ function GroupBody({
             />
         </div>
     );
+}
+
+/** Whether `f` is a comment on proposed group `group`: on its title, or a title it had before. */
+function onGroup(f: Feedback, q: QuestionModel, group: ProposedGroup): boolean {
+    return f.on === "proposed-group" && f.question === q.number && f.group !== undefined && (f.group === group.title || (group.previous_titles ?? []).includes(f.group));
+}
+
+/** What a comment on a group is about, in words: the title it had then, if another, and the answers it names. */
+function describeGroupComment(f: Feedback, group: ProposedGroup, blinded: (s: number) => number | string): string | null {
+    return [f.group !== group.title ? `made when it was “${f.group}”` : null, describeSome(f, blinded)].filter(Boolean).join(" · ") || null;
 }
 
 /** What a comment on several answers is about, in words ("on 3 answers: #5, #9, #13"). */
@@ -1114,7 +1132,7 @@ function ProposedGroupCard(props: {
     const ctx = React.useContext(Context);
     const details = () => ctx.goToSection(props.q.number, groupSection(props.title));
     const key = `proposed-group:${props.q.number}:${props.title}`;
-    const thread = ctx.feedback.feedback.filter((f) => f.question === props.q.number && f.on === "proposed-group" && f.group === props.title);
+    const thread = ctx.feedback.feedback.filter((f) => onGroup(f, props.q, props.group));
     return (
         <div className="proposed-group" id={`section-${props.q.number}-${groupSection(props.title)}`}>
             <div className="group-head">
@@ -1149,7 +1167,7 @@ function ProposedGroupCard(props: {
                 items={thread}
                 replies={ctx.model.data.replies}
                 itemName={String}
-                describe={(f) => describeSome(f, (sub) => props.q.review?.answers.find((x) => x.submission === sub)?.blinded ?? sub)}
+                describe={(f) => describeGroupComment(f, props.group, (sub) => props.q.review?.answers.find((x) => x.submission === sub)?.blinded ?? sub)}
                 onChange={ctx.changeFeedback}
             />
             {ctx.composing === key && (

@@ -199,7 +199,8 @@ ${JSON.stringify(rubricExample, null, 2)}
   you instead; \`false\` if there is none and you propose your own. A rubric of only placeholders
   ("Correct" at 0 points, "Click here to replace this description.") is still the PDF's: propose
   replacing it (its items \`"removed"\`, yours \`"new"\`).
-- \`summary\`: what the answers are like (the kinds of answer, how many of each) and your approach.
+- \`summary\`: what the answers are like (the kinds of answer, how many of each) and your approach
+  — not what you changed (that goes in the revision's \`summary\` and your replies).
 - \`items\`: the **whole** rubric you propose, in order, each with \`id\` (its id in the PDF's rubric, or \`null\` if
   not from it), \`description\`, \`points\` (the change to the score), \`status\` against the rubric provided
   (\`"kept"\`, \`"changed"\` with \`previous\`: what it was, \`"new"\`, or \`"removed"\`: listed, but
@@ -238,7 +239,9 @@ ${JSON.stringify(rubricExample, null, 2)}
   its answers get by your rubric (\`rubric_items\`, \`adjustment\`), **all** its \`submissions\` (each
   \`{"submission": <id>, "confidence": <0 to 1>}\`: how sure you are that it belongs; the reviewer sees
   it on each answer, and those below 0.8 first and outlined), and \`examples\`. An answer is in at most
-  one group.
+  one group. A group's title is how the reviewer's comments on it find it: if you rename a group,
+  or merge others into it, list the titles it had in \`previous_titles\` (keep them in later
+  revisions), so the comments stay with it.
 
 The page draws each example from the PDF, scores the groups and suggestions by your rubric, and
 lets the reviewer edit the rubric in place, decide the borderline answers, and approve it.
@@ -444,6 +447,10 @@ answers, groups). A borderline decision is a rule, and **settles the case: take 
 \`borderline\`** (with the cases like it), make the rubric say the rule (the item's \`rationale\`, an
 example — a near miss, perhaps), regroup the answers it bears on, and say in your reply which. When a rubric is approved and the question is marked, or is to be,
 make the marking follow it.
+
+Never name feedback by its \`id\` in what the reviewer reads (a summary, a reply, reasoning): it
+means nothing to them. The page shows each reply under its comment; anywhere else, say which
+comment in words ("as you asked in your comment on the rubric").
 
 Resolved feedback needs nothing more. Never edit ${FEEDBACK_FILE}: it is the reviewer's.
 

@@ -160,6 +160,8 @@ export interface Borderline {
 
 export interface ProposedGroup {
     title: string;
+    /** The titles it had in earlier revisions (renamed, or others merged into it): comments made on them stay with it. */
+    previous_titles?: string[];
     /** What its answers have in common. */
     description?: string;
     /** The grade its answers would get, by the proposed rubric. */
