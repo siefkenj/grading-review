@@ -3,7 +3,7 @@
  * but for a type argument (for a newer TypeScript).
  *
  * A small renderer for the grading site's rubric markdown: paragraphs, line breaks, bullet lists,
- * **bold**, *italic*, `code`, and math ($$inline$$, $$$display$$$). Math is typeset as
+ * **bold** (or __bold__), *italic* (or _italic_), `code`, and math ($$inline$$, $$$display$$$). Math is typeset as
  * the grading site typesets it, as MathML (made by Temml, which browsers draw with their own math
  * fonts: none to bundle); LaTeX Temml can't read is shown as readable Unicode instead. Hovering
  * shows the LaTeX source. Builds React elements, never HTML strings from the text: the only
@@ -111,10 +111,10 @@ function MathSpan({ tex, display }: { tex: string; display?: boolean }) {
     return <span className={`${className} typeset`} title={`LaTeX: ${tex.trim()}`} dangerouslySetInnerHTML={{ __html: mathml }} />;
 }
 
-/** Inline markdown without math: **bold**, *italic*, `code`. */
+/** Inline markdown without math: **bold**, __bold__, *italic*, _italic_, `code` (not an underscore inside a word: snake_case). */
 function inlineText(text: string, key: string): React.ReactNode[] {
     const out: React.ReactNode[] = [];
-    const re = /\*\*([^*]+)\*\*|(?<![\w*])\*(?!\s)([^*]+?)\*(?![\w*])|`([^`]+)`/g;
+    const re = /\*\*([^*]+)\*\*|(?<!\w)__(?!\s)([^_]+?)(?<!\s)__(?!\w)|(?<![\w*])\*(?!\s)([^*]+?)\*(?![\w*])|(?<!\w)_(?![\s_])([^_]+?)(?<!\s)_(?!\w)|`([^`]+)`/g;
     let last = 0;
     let m: RegExpExecArray | null;
     let n = 0;
@@ -123,12 +123,14 @@ function inlineText(text: string, key: string): React.ReactNode[] {
             out.push(text.slice(last, m.index));
         }
         const k = `${key}-${n++}`;
-        if (m[1] !== undefined) {
-            out.push(<strong key={k}>{inlineText(m[1], k)}</strong>);
-        } else if (m[2] !== undefined) {
-            out.push(<em key={k}>{inlineText(m[2], k)}</em>);
+        const bold = m[1] ?? m[2];
+        const italic = m[3] ?? m[4];
+        if (bold !== undefined) {
+            out.push(<strong key={k}>{inlineText(bold, k)}</strong>);
+        } else if (italic !== undefined) {
+            out.push(<em key={k}>{inlineText(italic, k)}</em>);
         } else {
-            out.push(<code key={k}>{m[3]}</code>);
+            out.push(<code key={k}>{m[5]}</code>);
         }
         last = m.index + m[0].length;
     }

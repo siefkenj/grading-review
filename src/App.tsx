@@ -108,11 +108,11 @@ export function App() {
         clearTimeout(noteTimer.current);
         noteTimer.current = setTimeout(() => setUndoNote(null), 6000);
     };
-    /** Record a change to the feedback; `announce`: say so, with Undo (for a change that loses something). Made in a dialog, it goes to the agent at once (all of it). */
+    /** Record a change to the feedback; `announce`: say so, with Undo (for a change that loses something). It goes to the agent by itself, when the page can reach it. */
     const changeFeedbackState = (update: (f: FeedbackFile) => FeedbackFile, how: How, announce = false) => {
         undoable.change(update, how);
         if (announce) showUndoNote(how.label, "Undo");
-        sendFromDialog();
+        sendLater(how.key !== undefined);
     };
     const [savedText, setSavedText] = React.useState<string | null>(null);
     const [saveError, setSaveError] = React.useState<string | null>(null);
@@ -385,12 +385,13 @@ export function App() {
     /**
      * Send the feedback to the agent, the best way there is: to the agent's server, if the page is
      * served by one; else into the review's folder, if it is connected (Chrome, Edge); else the
-     * reviewer saves it as a file (a dialog says where, with a download button).
+     * reviewer saves it as a file (a dialog says where, with a download button). `auto`: sent by
+     * itself after a change: only straight to the agent or the folder, and only what it hasn't had.
      */
-    const send = async (into: Folder | null = folder?.permission === "granted" ? folder.folder : null) => {
-        if (!feedbackText) return;
+    const send = async (into: Folder | null = folder?.permission === "granted" ? folder.folder : null, auto = false) => {
+        if (!feedbackText || (auto && !unsaved)) return;
         // Looked for again if not found when the page opened (the server started later, or was restarting).
-        const server = agent ?? (await findAgentServer());
+        const server = agent ?? (auto ? null : await findAgentServer());
         if (server && !agent) setAgent(server);
         if (server) {
             try {
@@ -420,15 +421,41 @@ export function App() {
                 });
             }
         }
-        setDialog("send");
+        // Sent by itself and it failed: the notice says so; Send to agent offers the file.
+        if (!auto) setDialog("send");
     };
-    React.useEffect(() => {
-        // Armed by a change in a dialog a moment ago (not one that changed nothing, long since).
-        const armed = Date.now() - sendSoon.current < 1000;
-        sendSoon.current = 0;
-        if (armed && unsaved) send();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [mineText]);
+    /**
+     * Every change to the feedback goes to the agent by itself, all of it, when the page can reach it
+     * directly (its server, or the review's folder): a moment after the change, or after a pause in
+     * typing (a rubric edit). One send at a time; a change made during one is sent after it. Without
+     * either way, the feedback waits for Send to agent.
+     */
+    const sendsAtOnce = !!agent || folder?.permission === "granted";
+    const sendTimer = React.useRef<ReturnType<typeof setTimeout>>();
+    const sending = React.useRef(false);
+    const [sendQueued, setSendQueued] = React.useState(false);
+    // The send of the latest render: the timer runs after the change is in.
+    const sendNow = React.useRef(send);
+    sendNow.current = send;
+    const sendLater = (typing = false) => {
+        if (!sendsAtOnce) return;
+        clearTimeout(sendTimer.current);
+        setSendQueued(true);
+        sendTimer.current = setTimeout(
+            async () => {
+                if (sending.current) return sendLater();
+                sending.current = true;
+                try {
+                    await sendNow.current(undefined, true);
+                } finally {
+                    sending.current = false;
+                    setSendQueued(false);
+                }
+            },
+            typing ? 2500 : 800,
+        );
+    };
+    React.useEffect(() => () => clearTimeout(sendTimer.current), []);
     // Leaving the page: feedback the agent hasn't had goes to its server, if it has one (it is also kept for when the page is opened again).
     const leaving = React.useRef({ unsaved, agent, stamped });
     leaving.current = { unsaved, agent, stamped };
@@ -593,17 +620,6 @@ export function App() {
         );
     };
     /**
-     * Any change to the feedback made in a dialog (a group's details, the questions for you, a spot
-     * check) sends all of it to the agent at once, when the page can reach it directly (its server, or
-     * the review's folder): once the change is in (the next render), not by asking for a file over the
-     * dialog. Without either, it waits for Send to agent.
-     */
-    const sendSoon = React.useRef(0);
-    const sendsAtOnce = !!section && (section.startsWith("group-") || section.startsWith("asks-") || section.startsWith("spot-")) && (!!agent || folder?.permission === "granted");
-    const sendFromDialog = () => {
-        if (sendsAtOnce) sendSoon.current = Date.now();
-    };
-    /**
      * Follow a link to a part of the rubric view — a proposed group's details (a dialog) — as a new
      * history entry: Back returns to where the page was scrolled.
      */
@@ -628,6 +644,7 @@ export function App() {
     const step = (which: "undo" | "redo") => {
         const done = which === "undo" ? undoable.undo() : undoable.redo();
         if (!done) return;
+        sendLater();
         // A dialog over the page closes: the change is shown where it was, on the page.
         if (section) {
             openedByLink.current = false;
@@ -931,11 +948,11 @@ export function App() {
                         </span>
                         {sent && <span className="save-state">{sent}</span>}
                         <button
-                            className={unsaved ? "primary" : ""}
+                            className={unsaved && !sendQueued ? "primary" : ""}
                             onClick={() => send()}
-                            title={`${unsaved ? "Your feedback has changes the agent hasn't had. " : ""}Ctrl+S. ${agent ? `Goes straight to ${agent.name}.` : folderOk ? `Saved as ${FEEDBACK_FILE} in “${folder!.folder.name}”.` : `Saved as ${FEEDBACK_FILE}, for the agent.`}`}
+                            title={`${unsaved ? "Your feedback has changes the agent hasn't had. " : ""}Ctrl+S. ${agent ? `Each change goes straight to ${agent.name} by itself.` : folderOk ? `Each change is saved as ${FEEDBACK_FILE} in “${folder!.folder.name}” by itself.` : `Saved as ${FEEDBACK_FILE}, for the agent.`}`}
                         >
-                            {unsaved ? "● " : ""}Send to agent
+                            {sendQueued ? "Sending…" : `${unsaved ? "● " : ""}Send to agent`}
                         </button>
                         <button onClick={() => setDialog("export")} title={`The grading, as offline-grading.json, for the canvas-quiz-stats userscript's Upload external grading tool`}>
                             ⤓ Download grading
@@ -2139,7 +2156,8 @@ function HelpDialog({ onClose }: { onClose: () => void }) {
                 </li>
                 <li>
                     <strong>Send to agent</strong> (<kbd>Ctrl</kbd>+<kbd>S</kbd>) hands your feedback to the AI: straight to it if it serves this page; into the review's folder if you connected it (Chrome, Edge: ⋯ menu);
-                    otherwise as a file, <code>{FEEDBACK_FILE}</code>, for you to put beside review.html. Then ask the AI to act on it.
+                    otherwise as a file, <code>{FEEDBACK_FILE}</code>, for you to put beside review.html. Straight to it or into the folder, each change goes by itself, a moment after you
+                    make it. Then ask the AI to act on it, if it isn't watching for it.
                 </li>
                 <li>The AI's replies appear under your comments. Resolve what is settled, or reply.</li>
                 <li>

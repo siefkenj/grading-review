@@ -77,7 +77,10 @@ step opens it. Neither waits for the other.
 3. **As a file**: a dialog says where to put `grading-feedback.json` (beside `review.html`; it
    shows the folder's path) and has the download button.
 
-Feedback is sent when you click it (or at once, from a dialog, when the page can reach the agent: its button then says *Send to agent*, not *Add feedback*), so the agent gets whole batches. A
+When the page can reach the agent (ways 1 and 2), every change goes to it by itself, a moment
+after you make it (after a pause, when typing in the rubric): the button says *Sending…* meanwhile,
+and the comment buttons say *Send to agent*, not *Add feedback*. The agent waits for a quiet spell
+before it reads, so it acts on whole batches. Otherwise feedback is sent when you click it. A
 reload starts afresh, with no feedback; when the page is served by the agent, what you hadn't sent
 goes to it as the page closes. Opened from disk, send it before you reload or close the page.
 

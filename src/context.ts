@@ -29,7 +29,7 @@ export interface Ctx {
      */
     setRubric: (question: string, decision: RubricDecision | null, how: { label: string; typing?: boolean; announce?: boolean }) => void;
     showPage: (page: number, rect: { x1: number; x2: number; y1: number; y2: number } | null) => void;
-    /** Whether feedback given in the dialog open now (a group's details, the questions for you, a spot check) goes to the agent at once. */
+    /** Whether feedback goes to the agent at once, by itself (the page can reach it: its server, or the review's folder). */
     sendsAtOnce: boolean;
     /** Whether the reviewer marked `key` as reviewed: as it is now (`fingerprint`), or before it changed. */
     reviewedState: (key: string, fingerprint: string) => "yes" | "changed" | "no";

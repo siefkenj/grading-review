@@ -1612,7 +1612,8 @@ ol.gs-rubric.readonly {
 }
 .rubric-compare.two .compare-row,
 .rubric-compare.two .compare-head {
-    grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1.25fr);
+    /* The same width, so the same words wrap at the same places. */
+    grid-template-columns: minmax(0, 1fr) 22px minmax(0, 1fr);
 }
 /* Too narrow for the columns side by side: each original line above the line it becomes, then its choice. */
 .rubric-compare {
@@ -1710,7 +1711,9 @@ ol.gs-rubric.readonly {
     padding: 10px 14px;
     font-size: 14px;
 }
-.gs-item.original .gs-desc p,
+.gs-item.original .gs-desc p {
+    margin: 0;
+}
 .gs-item.none p {
     margin: 0;
     display: inline;

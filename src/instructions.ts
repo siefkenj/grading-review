@@ -612,16 +612,22 @@ the reviewer the page or wrote a new revision, start a command **in the backgrou
 when feedback arrives (with a way of running it whose exit wakes you, such as Claude Code's
 \`run_in_background\`). In the review folder:
 
-- With your server, a new "feedback received" in its log:
-  \`n=$(grep -c "feedback received" review-server.log); until [ "$(grep -c "feedback received" review-server.log)" -gt "$n" ]; do sleep 5; done\`
+- With your server, a new "feedback received" in its log, then none for 30 seconds:
+  \`n=$(grep -c "feedback received" review-server.log); until [ "$(grep -c "feedback received" review-server.log)" -gt "$n" ]; do sleep 5; done; while n=$(grep -c "feedback received" review-server.log); sleep 30; [ "$(grep -c "feedback received" review-server.log)" -gt "$n" ]; do :; done\`
 - Without one, ${FEEDBACK_FILE} changing (its modification time; \`stat -f %m\` on macOS for
-  \`stat -c %Y\`):
-  \`t=$(stat -c %Y ${FEEDBACK_FILE} 2>/dev/null); until [ "$(stat -c %Y ${FEEDBACK_FILE} 2>/dev/null)" != "$t" ]; do sleep 5; done\`
+  \`stat -c %Y\`), then not for 30 seconds:
+  \`t=$(stat -c %Y ${FEEDBACK_FILE} 2>/dev/null); until [ "$(stat -c %Y ${FEEDBACK_FILE} 2>/dev/null)" != "$t" ]; do sleep 5; done; while t=$(stat -c %Y ${FEEDBACK_FILE}); sleep 30; [ "$(stat -c %Y ${FEEDBACK_FILE})" != "$t" ]; do :; done\`
   — in Firefox, the feedback is downloaded instead, as a new \`grading-feedback (N).json\`.
 
-When it exits, read the feedback (its \`saved\` time says it is new), act on what needs you,
-write ${GRADING_SCRIPT}, and start watching again. Keep on until nothing is open and the person
-says the review is done.
+When the page can reach you (your server, or the folder connected), it sends every change by
+itself, a moment after the reviewer makes it: an approval, a comment, a rubric edit. So feedback
+comes in many small sends, and the 30 seconds let a batch finish before you read it.
+
+When it exits, read the feedback (its \`saved\` time says it is new), act on what needs you
+(approvals alone need nothing), write ${GRADING_SCRIPT}, and start watching again. Before you
+do, look at ${FEEDBACK_FILE}'s \`saved\` time: if it is later than the one you read, more came
+while you worked; read and act on it first. Keep on until nothing is open and the person says the
+review is done.
 
 ## When the review is done
 

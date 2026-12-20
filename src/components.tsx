@@ -12,9 +12,6 @@ import { renderCrop, type OpenPdf, type RegionCrop, type Template, type Template
 import { Context } from "./context";
 import { copyText, download } from "./files";
 
-/** Whether what is drawn is in a dialog over the page. */
-const InDialog = React.createContext(false);
-
 export const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : "0");
 const when = (iso: string) => {
@@ -902,7 +899,7 @@ export function Dialog({
             </header>
             {bar && <div className="dialog-bar">{bar}</div>}
             <div className="dialog-body">
-                <InDialog.Provider value={true}>{children}</InDialog.Provider>
+                {children}
             </div>
             {footer && <footer className="dialog-footer">{footer}</footer>}
         </dialog>
@@ -953,10 +950,9 @@ export function Composer(props: {
         area.current?.focus({ preventScroll: true });
         box.current?.scrollIntoView({ block: "nearest" });
     }, []);
-    // In a dialog that sends feedback to the agent at once, the button says so.
-    const inDialog = React.useContext(InDialog);
+    // When feedback goes to the agent at once, the button says so.
     const app = React.useContext(Context);
-    const sends = inDialog && !!app?.sendsAtOnce;
+    const sends = !!app?.sendsAtOnce;
     const submit = () => {
         const draft: Draft = { text: text.trim() };
         if (proposing && props.items) {
@@ -1068,10 +1064,9 @@ export function Thread(props: {
 
 function ThreadItem({ f, replies, pinNumber, describe, itemName, onChange }: { f: Feedback } & Omit<React.ComponentProps<typeof Thread>, "items">) {
     const [replying, setReplying] = React.useState(false);
-    // In a dialog that sends feedback to the agent at once, the button says so.
-    const inDialog = React.useContext(InDialog);
+    // When feedback goes to the agent at once, the button says so.
     const app = React.useContext(Context);
-    const sends = inDialog && !!app?.sendsAtOnce;
+    const sends = !!app?.sendsAtOnce;
     const [text, setText] = React.useState("");
     const mine = repliesTo(f, replies);
     const waiting = awaitingReply(f, replies);
