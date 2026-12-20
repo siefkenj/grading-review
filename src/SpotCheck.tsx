@@ -192,36 +192,36 @@ export function SpotCheckDialog({ q, view, points, onGo, onClose }: { q: Questio
                                 </div>
                             )}
                         </div>
+                        {/* The comments on these answers, and the one being written: under which answers these are, beside the rubric (in view). */}
+                        {(thread.length > 0 || composing) && (
+                            <div className="group-details-comments">
+                                <Thread
+                                    items={thread}
+                                    replies={ctx.model.data.replies}
+                                    itemName={String}
+                                    describe={(f) =>
+                                        f.submissions?.length ? `on ${plural(f.submissions.length, "answer")}: ${f.submissions.map((s) => `#${blinded(s)}`).join(", ")}` : `on the answers at ${points} / ${q.weight}`
+                                    }
+                                    onChange={ctx.changeFeedback}
+                                />
+                                {composing && (
+                                    <Composer
+                                        placeholder={selected.size ? `About ${[...selected].map((s) => `#${blinded(s)}`).join(", ")}: e.g. “These deserve more.”` : `About the answers at ${points} / ${q.weight}…`}
+                                        onSubmit={(d) => {
+                                            ctx.addFeedback({ on: "spot-check", question: q.number, points, ...(selected.size ? { submissions: [...selected] } : {}) }, d);
+                                            setComposing(false);
+                                            setSelected(new Set());
+                                        }}
+                                        onCancel={() => setComposing(false)}
+                                    />
+                                )}
+                            </div>
+                        )}
                     </div>
                     {settings}
                     <div className="group-details-rubric">
                         <RubricSelection items={rubricLines} selected={new Set(counts.keys())} counts={counts} of={shown.length} score={points} weight={q.weight} compact />
                     </div>
-                    {/* The comments on these answers, and the one being written: the whole width, under the rest. */}
-                    {(thread.length > 0 || composing) && (
-                        <div className="group-details-comments">
-                            <Thread
-                                items={thread}
-                                replies={ctx.model.data.replies}
-                                itemName={String}
-                                describe={(f) =>
-                                    f.submissions?.length ? `on ${plural(f.submissions.length, "answer")}: ${f.submissions.map((s) => `#${blinded(s)}`).join(", ")}` : `on the answers at ${points} / ${q.weight}`
-                                }
-                                onChange={ctx.changeFeedback}
-                            />
-                            {composing && (
-                                <Composer
-                                    placeholder={selected.size ? `About ${[...selected].map((s) => `#${blinded(s)}`).join(", ")}: e.g. “These deserve more.”` : `About the answers at ${points} / ${q.weight}…`}
-                                    onSubmit={(d) => {
-                                        ctx.addFeedback({ on: "spot-check", question: q.number, points, ...(selected.size ? { submissions: [...selected] } : {}) }, d);
-                                        setComposing(false);
-                                        setSelected(new Set());
-                                    }}
-                                    onCancel={() => setComposing(false)}
-                                />
-                            )}
-                        </div>
-                    )}
                 </div>
                 <SelectRow ids={shown.map((s) => s.submission)} selected={selected} setSelected={setSelected} composing={composing} onComment={() => setComposing(true)} />
                 <AnswerCards

@@ -247,7 +247,7 @@ function AskCard({ q, ask, onAnswered }: { q: QuestionModel; ask: Ask; onAnswere
                                         #{blinded(r.submission)}
                                         {where ? ` p. ${where.pdf_page}` : ""}
                                     </span>
-                                    <SnippetView q={q} s={r} bare urgent />
+                                    <SnippetView q={q} s={r} bare urgent reading />
                                     {r.note && (
                                         <figcaption>
                                             <GsMarkdown text={withRefs(r.note, blinded)} />

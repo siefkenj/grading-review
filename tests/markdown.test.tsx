@@ -14,4 +14,12 @@ describe("GsMarkdown", () => {
         expect(out).toContain("a_b_c");
         expect(out.match(/<em>/g)).toHaveLength(1);
     });
+
+    it("lets underscore emphasis hold a word with an underscore, not run into code, nor split a word in any alphabet", () => {
+        expect(html("_see my_var_ and __snake_case__")).toContain("<em>see my_var</em> and <strong>snake_case</strong>");
+        const code = html("_try `foo_` bar");
+        expect(code).toContain("<code>foo_</code>");
+        expect(code).not.toContain("<em>");
+        expect(html("é_y_é")).not.toContain("<em>");
+    });
 });

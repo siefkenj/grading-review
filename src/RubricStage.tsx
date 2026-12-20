@@ -635,40 +635,42 @@ function GroupBody({
     return (
         <div className="group-body">
             <div className="group-details-top">
-                <div className="group-details-main">{toolbar}</div>
+                <div className="group-details-main">
+                    {toolbar}
+                    {/* The comments on the group, and the one being written: under its status, beside the rubric (in view). */}
+                    {(thread.length > 0 || composing) && (
+                        <div className="group-details-comments">
+                            <Thread items={thread} replies={ctx.model.data.replies} itemName={String} describe={(f) => describeSome(f, blinded)} onChange={ctx.changeFeedback} />
+                            {composing && (
+                                <Composer
+                                    placeholder={
+                                        selected.size
+                                            ? `About ${plural(selected.size, "answer")} (${[...selected].map((s) => `#${blinded(s)}`).join(", ")}): e.g. “These don't belong in the group. Rethink how you group them.”`
+                                            : `Feedback on the proposed group “${group.title}”…`
+                                    }
+                                    onSubmit={(d) => {
+                                        ctx.addFeedback(
+                                            {
+                                                on: "proposed-group",
+                                                question: q.number,
+                                                group: group.title,
+                                                ...(selected.size ? { submissions: [...selected] } : {}),
+                                            },
+                                            d,
+                                        );
+                                        setComposing(false);
+                                        setSelected(new Set());
+                                    }}
+                                    onCancel={() => setComposing(false)}
+                                />
+                            )}
+                        </div>
+                    )}
+                </div>
                 {settings}
                 <div className="group-details-rubric">
                     <GradeInRubric q={q} refs={group.rubric_items ?? []} adjustment={group.adjustment} compact />
                 </div>
-                {/* The comments on the group, and the one being written: the whole width, under the rest. */}
-                {(thread.length > 0 || composing) && (
-                    <div className="group-details-comments">
-                        <Thread items={thread} replies={ctx.model.data.replies} itemName={String} describe={(f) => describeSome(f, blinded)} onChange={ctx.changeFeedback} />
-                        {composing && (
-                            <Composer
-                                placeholder={
-                                    selected.size
-                                        ? `About ${plural(selected.size, "answer")} (${[...selected].map((s) => `#${blinded(s)}`).join(", ")}): e.g. “These don't belong in the group. Rethink how you group them.”`
-                                        : `Feedback on the proposed group “${group.title}”…`
-                                }
-                                onSubmit={(d) => {
-                                    ctx.addFeedback(
-                                        {
-                                            on: "proposed-group",
-                                            question: q.number,
-                                            group: group.title,
-                                            ...(selected.size ? { submissions: [...selected] } : {}),
-                                        },
-                                        d,
-                                    );
-                                    setComposing(false);
-                                    setSelected(new Set());
-                                }}
-                                onCancel={() => setComposing(false)}
-                            />
-                        )}
-                    </div>
-                )}
             </div>
             <SelectRow ids={members.map((m) => m.submission)} selected={selected} setSelected={setSelected} composing={composing} onComment={() => setComposing(true)} />
             <AnswerCards
@@ -879,7 +881,7 @@ function Exemplar({ q, number, value, proposed }: { q: QuestionModel; number: nu
             {(p.examples?.length ?? 0) > 0 ? (
                 <div className="snippets">
                     {p.examples!.map((s, k) => (
-                        <SnippetView key={k} q={q} s={s} />
+                        <SnippetView key={k} q={q} s={s} reading />
                     ))}
                 </div>
             ) : (
@@ -1032,7 +1034,7 @@ export function BorderlineCard({ q, b, suggestion, items, onDecided }: { q: Ques
             <GsMarkdown text={b.issue} />
             {/* The answer beside the grade the AI would give it, in the whole rubric (stacked when there isn't room). */}
             <div className="borderline-row">
-                <SnippetView q={q} s={b} wide bare zoom urgent />
+                <SnippetView q={q} s={b} wide bare zoom urgent reading />
                 {suggestion && (
                     <div className="suggestion">
                         <span className="label">The AI would give</span>
@@ -1136,7 +1138,7 @@ function ProposedGroupCard(props: {
             <div className="group-row">
                 <div className="group-deck" role="button" tabIndex={0} onClick={details} onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && (e.preventDefault(), details())} title={`Show all ${props.count}`}>
                     {deckOf(props.examples, props.members, 8).map((s) => (
-                        <SnippetView key={s.submission} q={props.q} s={s} bare height={104} />
+                        <SnippetView key={s.submission} q={props.q} s={s} bare height={104} reading />
                     ))}
                 </div>
                 <div className="group-rubric">
@@ -1174,7 +1176,7 @@ function ProposedGroupCard(props: {
  * Part of an answer (a box in its region, or all of it), drawn when it comes into view.
  * `bare`: no caption. `zoom`: a click shows the whole page (by default when it has a caption; off
  * when what it is in takes the click). `reading`: with the text the AI extracted from it, over the
- * writing where it placed it (else under the scan).
+ * writing where it placed it (else under the scan, but not under a thumbnail: `height`).
  */
 export function SnippetView({
     q,
@@ -1317,7 +1319,7 @@ export function SnippetView({
                     {ctx.pdf ? "Drawing…" : "Open the PDF to see it."}
                 </div>
             )}
-            {said && !placed.length && (
+            {said && !placed.length && !height && (
                 // Not placed on the scan: under it, drawn as it would be on it.
                 <div className="page-unplaced snippet-unplaced" title="The extracted text: the AI didn't say where on the scan each piece is">
                     <div className="transcribed">

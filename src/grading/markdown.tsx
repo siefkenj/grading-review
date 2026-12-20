@@ -114,7 +114,10 @@ function MathSpan({ tex, display }: { tex: string; display?: boolean }) {
 /** Inline markdown without math: **bold**, __bold__, *italic*, _italic_, `code` (not an underscore inside a word: snake_case). */
 function inlineText(text: string, key: string): React.ReactNode[] {
     const out: React.ReactNode[] = [];
-    const re = /\*\*([^*]+)\*\*|(?<!\w)__(?!\s)([^_]+?)(?<!\s)__(?!\w)|(?<![\w*])\*(?!\s)([^*]+?)\*(?![\w*])|(?<!\w)_(?![\s_])([^_]+?)(?<!\s)_(?!\w)|`([^`]+)`/g;
+    // Underscores: not inside a word (snake_case, in any alphabet), but a word inside them may have one
+    // (_see my_var_); not into a code span.
+    const re =
+        /\*\*([^*]+)\*\*|(?<![\p{L}\p{N}_])__(?!\s)((?:[^_`]|(?<=[\p{L}\p{N}])_(?=[\p{L}\p{N}]))+?)(?<!\s)__(?![\p{L}\p{N}_])|(?<![\w*])\*(?!\s)([^*]+?)\*(?![\w*])|(?<![\p{L}\p{N}_])_(?![\s_])((?:[^_`]|(?<=[\p{L}\p{N}])_(?=[\p{L}\p{N}]))+?)(?<!\s)_(?![\p{L}\p{N}_])|`([^`]+)`/gu;
     let last = 0;
     let m: RegExpExecArray | null;
     let n = 0;

@@ -2142,7 +2142,7 @@ li.applied .sel-key {
     max-width: 640px;
     margin: 6px 0;
 }
-/* Group Details: its comments (when there are any); the view's settings; the rubric, on the right. */
+/* Group Details: its status and comments (when there are any); the view's settings; the rubric, on the right. */
 .group-details-top {
     display: flex;
     flex-wrap: wrap;
@@ -2153,8 +2153,8 @@ li.applied .sel-key {
     flex: 1 1 0;
     min-width: 260px;
 }
-.group-details-top .group-details-comments {
-    flex: 1 1 100%;
+.group-details-main .group-details-comments {
+    margin-top: 10px;
     min-width: 0;
 }
 .group-details-top .view-settings {
